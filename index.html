@@ -556,13 +556,39 @@ function recalculateChemistry(triggerBurst) {
     }
     if (chem.visc) extraVisc += (grams / 10) * chem.visc;
 
-    const m = chem.color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-    if (m && chem.role !== 'solvent') {
-      const w = grams * (chem.role === 'humate' || chem.role === 'indicator' ? 8 : 1);
-      rSum += parseInt(m[1]) * w;
-      gSum += parseInt(m[2]) * w;
-      bSum += parseInt(m[3]) * w;
-      cWeight += w;
+    // Realistic chemical color contribution (Cu=blue, Fe2=green, Fe3/EDTA=amber, Mn=pink, Humate/Ligno=dark brown, S=yellow, Ca/ZnO=milky white)
+    const chemColorMap = {
+      cuso4_5h2o: [14, 165, 233, 6.0, 0.82],
+      cu_edta: [2, 132, 199, 6.5, 0.82],
+      feso4_7h2o: [52, 211, 153, 5.5, 0.72],
+      fe_edta: [217, 119, 6, 7.5, 0.85],
+      fe_citrate: [180, 83, 9, 7.5, 0.85],
+      mnco3: [244, 114, 182, 5.0, 0.88],
+      mnso4_1h2o: [249, 168, 212, 4.5, 0.65],
+      mn_edta: [244, 114, 182, 5.0, 0.68],
+      pot_humate: [38, 20, 10, 14.0, 0.94],
+      na_ligno: [120, 53, 15, 10.0, 0.88],
+      sulphur_w: [250, 204, 21, 6.0, 0.88],
+      zno: [248, 250, 252, 5.0, 0.90],
+      caco3: [248, 250, 252, 5.0, 0.88],
+      cao: [248, 250, 252, 5.0, 0.88],
+      kts: [253, 224, 71, 2.5, 0.55],
+      hno3_70: [254, 240, 138, 2.0, 0.52],
+      h2so4_98: [254, 249, 195, 1.5, 0.52]
+    };
+    if (chemColorMap[chem.id]) {
+      const [cr, cg, cb, mult] = chemColorMap[chem.id];
+      const w = grams * mult;
+      rSum += cr * w; gSum += cg * w; bSum += cb * w; cWeight += w;
+    } else {
+      const m = chem.color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if (m && chem.role !== 'solvent') {
+        const w = grams * (chem.role === 'indicator' ? 12 : 0.6);
+        rSum += parseInt(m[1]) * w;
+        gSum += parseInt(m[2]) * w;
+        bSum += parseInt(m[3]) * w;
+        cWeight += w;
+      }
     }
   });
 
@@ -595,6 +621,20 @@ function recalculateChemistry(triggerBurst) {
       state.batch.forEach(b => { wPh += b.chem.ph * b.grams; wM += b.grams; });
       ph = wM > 0 ? wPh / wM : 7.0;
     }
+  }
+
+  // Indicator Dye Color Override based on real pH!
+  const batchIds = state.batch.map(b => b.chem.id);
+  if (batchIds.includes('phenolphthalein')) {
+    if (ph >= 8.2) { rSum = 236 * 500; gSum = 72 * 500; bSum = 153 * 500; cWeight = 500; } // Vivid Pink-Magenta
+  } else if (batchIds.includes('methyl_orange')) {
+    if (ph < 3.4) { rSum = 239 * 500; gSum = 68 * 500; bSum = 68 * 500; cWeight = 500; } // Red
+    else if (ph > 4.4) { rSum = 250 * 500; gSum = 204 * 500; bSum = 21 * 500; cWeight = 500; } // Yellow
+    else { rSum = 249 * 500; gSum = 115 * 500; bSum = 22 * 500; cWeight = 500; } // Orange
+  } else if (batchIds.includes('bromo_thymol')) {
+    if (ph < 6.0) { rSum = 250 * 500; gSum = 204 * 500; bSum = 21 * 500; cWeight = 500; } // Yellow
+    else if (ph > 7.6) { rSum = 37 * 500; gSum = 99 * 500; bSum = 235 * 500; cWeight = 500; } // Deep Blue
+    else { rSum = 16 * 500; gSum = 185 * 500; bSum = 129 * 500; cWeight = 500; } // Emerald Green
   }
 
   // Stability
@@ -658,7 +698,7 @@ function recalculateChemistry(triggerBurst) {
     r: cWeight > 0 ? Math.round(rSum / cWeight) : 56,
     g: cWeight > 0 ? Math.round(gSum / cWeight) : 189,
     b: cWeight > 0 ? Math.round(bSum / cWeight) : 248,
-    alpha: cWeight > 0 ? 0.72 : 0.42,
+    alpha: cWeight > 0 ? 0.84 : 0.46,
     hasPrecip, insolubleMass,
     effervescence: (carbonateMol > 0.02 && totalAcidMol > 0.02) || (neutralizedMol > 0.05 && deltaT > 8),
     ph, sg, ec, visc, stability, nutGrams, totalMass, totalVol
@@ -1371,13 +1411,65 @@ function drawReactorBench(W, benchY) {
     ctx.fillText(`+${state.pourAnim.grams}g ${state.pourAnim.formula}`, cx + 45, vTop - 62);
   }
 
-  // Steam Plumes when Live Temp > 45°C
-  if (state.liveTemp > 45 && Math.random() < 0.35) {
-    state.steam.push({ x: cx + (Math.random() - 0.5) * 32, y: vTop - 4, alpha: 0.48, r: 6 });
+  // CLEAR EXOTHERMIC (HEAT/STEAM) & ENDOTHERMIC (COOLING/FROST) VISUALS ON VESSEL
+  if (state.deltaT > 1.5 || state.liveTemp > 36) {
+    // Exothermic Red-Orange Thermal Glow Around Glassware
+    const exoIntensity = Math.min(0.65, Math.max(state.deltaT / 35, (state.liveTemp - 30) / 60));
+    const exoGrad = ctx.createRadialGradient(cx, vBottom - 90, 20, cx, vBottom - 90, 125);
+    exoGrad.addColorStop(0, `rgba(244, 63, 94, ${exoIntensity})`);
+    exoGrad.addColorStop(0.6, `rgba(249, 115, 22, ${exoIntensity * 0.55})`);
+    exoGrad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+    ctx.fillStyle = exoGrad;
+    ctx.fillRect(cx - 125, vTop - 20, 250, vHeight + 35);
+
+    // Exothermic Banner Badge on Canvas
+    ctx.fillStyle = 'rgba(225, 29, 72, 0.92)';
+    ctx.beginPath();
+    rr(ctx, cx - 102, vTop - 62, 204, 22, 6);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`🔥 EXOTHERMIC: +${state.deltaT.toFixed(1)}°C (${state.liveTemp.toFixed(1)}°C)`, cx, vTop - 47);
+
+    // Rising Steam Plumes
+    if (Math.random() < 0.55) {
+      state.steam.push({ x: cx + (Math.random() - 0.5) * 44, y: vTop - 4, alpha: 0.62, r: 7 });
+    }
+  } else if (state.deltaT < -1.0 || state.liveTemp < 22) {
+    // Endothermic Icy Cyan-Blue Cooling Aura Around Glassware
+    const endoIntensity = Math.min(0.65, Math.max(Math.abs(state.deltaT) / 18, (24 - state.liveTemp) / 18));
+    const endoGrad = ctx.createRadialGradient(cx, vBottom - 90, 20, cx, vBottom - 90, 125);
+    endoGrad.addColorStop(0, `rgba(56, 189, 248, ${endoIntensity})`);
+    endoGrad.addColorStop(0.6, `rgba(125, 211, 252, ${endoIntensity * 0.55})`);
+    endoGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = endoGrad;
+    ctx.fillRect(cx - 125, vTop - 20, 250, vHeight + 35);
+
+    // Endothermic Banner Badge on Canvas
+    ctx.fillStyle = 'rgba(2, 132, 199, 0.92)';
+    ctx.beginPath();
+    rr(ctx, cx - 104, vTop - 62, 208, 22, 6);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`❄️ ENDOTHERMIC: ${state.deltaT.toFixed(1)}°C (${state.liveTemp.toFixed(1)}°C)`, cx, vTop - 47);
+
+    // Frost / Condensation Droplets on Outer Glass Wall
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.82)';
+    for (let k = 0; k < 14; k++) {
+      const fx = cx - 55 + ((k * 37) % 110);
+      const fy = vBottom - 20 - ((k * 53) % 130);
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
+
   for (let i = state.steam.length - 1; i >= 0; i--) {
     const s = state.steam[i];
-    s.y -= 1.2; s.r += 0.25; s.alpha -= 0.008;
+    s.y -= 1.4; s.r += 0.3; s.alpha -= 0.009;
     if (s.alpha <= 0) state.steam.splice(i, 1);
     else {
       ctx.fillStyle = `rgba(241, 245, 249, ${s.alpha})`;

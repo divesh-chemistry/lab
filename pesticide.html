@@ -545,10 +545,10 @@ function recalculateFormulation() {
 
   state.liquid = {
     vol: Math.min(1000, totalVol),
-    r: cW > 0 ? Math.round(rSum / cW) : 16,
-    g: cW > 0 ? Math.round(gSum / cW) : 185,
-    b: cW > 0 ? Math.round(bSum / cW) : 129,
-    alpha: cW > 0 ? 0.72 : 0.35,
+    r: (hasOrgSolvent && hasWater && hasEmulsifier) ? 241 : (cW > 0 ? Math.round(rSum / cW) : 56),
+    g: (hasOrgSolvent && hasWater && hasEmulsifier) ? 245 : (cW > 0 ? Math.round(gSum / cW) : 189),
+    b: (hasOrgSolvent && hasWater && hasEmulsifier) ? 249 : (cW > 0 ? Math.round(bSum / cW) : 248),
+    alpha: (hasOrgSolvent && hasWater && hasEmulsifier) ? 0.88 : (cW > 0 ? 0.82 : 0.42),
     isSplit: hasOrgSolvent && hasWater && !hasEmulsifier,
     hasSolidAI,
     formType, ph, sg, visc, totalMass, totalVol, aiMap
@@ -921,6 +921,42 @@ function drawMixerBench(W, benchY) {
   ctx.restore();
 
   ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3; ctx.stroke();
+
+  // Exothermic & Endothermic Visual Thermal Aura on Pesticide Vessel
+  if (state.deltaT > 1.2 || state.liveTemp > 35) {
+    const exoA = Math.min(0.62, Math.max(state.deltaT / 30, (state.liveTemp - 28) / 55));
+    const gExo = ctx.createRadialGradient(cx, vBottom - 90, 20, cx, vBottom - 90, 120);
+    gExo.addColorStop(0, `rgba(244, 63, 94, ${exoA})`);
+    gExo.addColorStop(1, 'rgba(244, 63, 94, 0)');
+    ctx.fillStyle = gExo;
+    ctx.fillRect(cx - 120, vTop - 20, 240, vHeight + 35);
+
+    ctx.fillStyle = 'rgba(225, 29, 72, 0.92)';
+    ctx.beginPath(); rr(ctx, cx - 98, vTop - 34, 196, 22, 6); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`🔥 EXOTHERMIC: +${state.deltaT.toFixed(1)}°C (${state.liveTemp.toFixed(1)}°C)`, cx, vTop - 19);
+  } else if (state.deltaT < -1.0 || state.liveTemp < 22) {
+    const endoA = Math.min(0.62, Math.max(Math.abs(state.deltaT) / 16, (24 - state.liveTemp) / 16));
+    const gEndo = ctx.createRadialGradient(cx, vBottom - 90, 20, cx, vBottom - 90, 120);
+    gEndo.addColorStop(0, `rgba(56, 189, 248, ${endoA})`);
+    gEndo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = gEndo;
+    ctx.fillRect(cx - 120, vTop - 20, 240, vHeight + 35);
+
+    ctx.fillStyle = 'rgba(2, 132, 199, 0.92)';
+    ctx.beginPath(); rr(ctx, cx - 102, vTop - 34, 204, 22, 6); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`❄️ ENDOTHERMIC: ${state.deltaT.toFixed(1)}°C (${state.liveTemp.toFixed(1)}°C)`, cx, vTop - 19);
+
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.82)';
+    for (let k = 0; k < 12; k++) {
+      const fx = cx - 50 + ((k * 37) % 100);
+      const fy = vBottom - 20 - ((k * 53) % 120);
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
   if (state.pourAnim && state.pourAnim.timer > 0) {
     state.pourAnim.timer--;
