@@ -1230,6 +1230,581 @@ const ALL_FORMULATIONS_LIBRARY = {
   }
 })();
 
+
+const EXTRA_PEST_CHEMICALS = [
+  {
+    "id": "lambda_tc",
+    "code": "AG-107",
+    "cas": "91465-08-6",
+    "name": "Lambda-Cyhalothrin Technical (Pyrethroid)",
+    "hi": "\u0932\u0948\u092e\u094d\u092c\u094d\u0921\u093e-\u0938\u093e\u0907\u0939\u0932\u094b\u0925\u094d\u0930\u093f\u0928 \u091f\u0947\u0915\u094d\u0928\u093f\u0915\u0932",
+    "formula": "C\u2082\u2083H\u2081\u2089ClF\u2083NO\u2083",
+    "sg": 1.35,
+    "ph": 6.2,
+    "role": "ai_pyr",
+    "group": "Pyrethroid",
+    "color": "rgba(253, 224, 71, 0.72)",
+    "heat": 1.1,
+    "aiLabel": "Lambda-Cyhalothrin AI",
+    "aiFactor": 0.93
+  },
+  {
+    "id": "emamectin_tc",
+    "code": "AG-108",
+    "cas": "155569-91-8",
+    "name": "Emamectin Benzoate Technical (Avermectin)",
+    "hi": "\u0907\u092e\u093e\u092e\u0947\u0915\u094d\u091f\u093f\u0928 \u092c\u0947\u0902\u091c\u094b\u090f\u091f \u091f\u0947\u0915\u094d\u0928\u093f\u0915\u0932",
+    "formula": "C\u2085\u2086H\u2088\u2081NO\u2081\u2085\u00b7C\u2087H\u2086O\u2082",
+    "sg": 1.28,
+    "ph": 6.5,
+    "role": "ai_bio",
+    "group": "Avermectin",
+    "color": "rgba(226, 232, 240, 0.70)",
+    "heat": 0.5,
+    "aiLabel": "Emamectin Benzoate AI",
+    "aiFactor": 0.92
+  },
+  {
+    "id": "fipronil_tc",
+    "code": "AG-109",
+    "cas": "120068-37-3",
+    "name": "Fipronil Technical (Phenylpyrazole)",
+    "hi": "\u092b\u093f\u092a\u094d\u0930\u094b\u0928\u093f\u0932 \u091f\u0947\u0915\u094d\u0928\u093f\u0915\u0932",
+    "formula": "C\u2081\u2082H\u2084Cl\u2082F\u2086N\u2084OS",
+    "sg": 1.6,
+    "ph": 6.4,
+    "role": "ai_sc",
+    "group": "Phenylpyrazole",
+    "color": "rgba(241, 245, 249, 0.80)",
+    "heat": 0.3,
+    "aiLabel": "Fipronil AI",
+    "aiFactor": 0.95
+  },
+  {
+    "id": "thiamethoxam_tc",
+    "code": "AG-110",
+    "cas": "153719-23-4",
+    "name": "Thiamethoxam Technical (Thianicotinyl)",
+    "hi": "\u0925\u093e\u092f\u094b\u092e\u0947\u0925\u094b\u0915\u094d\u0938\u093e\u092e \u091f\u0947\u0915\u094d\u0928\u093f\u0915\u0932",
+    "formula": "C\u2088H\u2081\u2080ClN\u2085O\u2083S",
+    "sg": 1.57,
+    "ph": 6.8,
+    "role": "ai_neo",
+    "group": "Neonicotinoid",
+    "color": "rgba(248, 250, 252, 0.78)",
+    "heat": 0.4,
+    "aiLabel": "Thiamethoxam AI",
+    "aiFactor": 0.96
+  },
+  {
+    "id": "azoxystrobin_tc",
+    "code": "AG-111",
+    "cas": "131860-33-8",
+    "name": "Azoxystrobin Technical (Strobilurin Fungicide)",
+    "hi": "\u090f\u091c\u093c\u094b\u0915\u094d\u0938\u0940\u0938\u094d\u091f\u094d\u0930\u094b\u092c\u093f\u0928 \u091f\u0947\u0915\u094d\u0928\u093f\u0915\u0932",
+    "formula": "C\u2082\u2082H\u2081\u2087N\u2083O\u2085",
+    "sg": 1.3,
+    "ph": 6.7,
+    "role": "ai_sc",
+    "group": "Strobilurin",
+    "color": "rgba(254, 249, 195, 0.75)",
+    "heat": 0.3,
+    "aiLabel": "Azoxystrobin AI",
+    "aiFactor": 0.95
+  },
+  {
+    "id": "tebuconazole_tc",
+    "code": "AG-112",
+    "cas": "107534-96-3",
+    "name": "Tebuconazole Technical (Triazole Fungicide)",
+    "hi": "\u091f\u0947\u092c\u0941\u0915\u094b\u0928\u093e\u091c\u093c\u094b\u0932 \u091f\u0947\u0915\u094d\u0928\u093f\u0915\u0932",
+    "formula": "C\u2081\u2086H\u2082\u2082ClN\u2083O",
+    "sg": 1.25,
+    "ph": 6.9,
+    "role": "ai_sc",
+    "group": "Triazole",
+    "color": "rgba(241, 245, 249, 0.76)",
+    "heat": 0.4,
+    "aiLabel": "Tebuconazole AI",
+    "aiFactor": 0.94
+  },
+  {
+    "id": "glyphosate_ipa",
+    "code": "AG-113",
+    "cas": "38641-94-0",
+    "name": "Glyphosate IPA Salt (Non-Selective Herbicide)",
+    "hi": "\u0917\u094d\u0932\u093e\u0907\u092b\u094b\u0938\u0947\u091f \u0906\u0908\u092a\u0940\u090f \u0938\u093e\u0932\u094d\u091f",
+    "formula": "C\u2086H\u2081\u2087N\u2082O\u2085P",
+    "sg": 1.22,
+    "ph": 4.8,
+    "role": "solvent_sl",
+    "group": "Herbicide SL",
+    "color": "rgba(224, 242, 254, 0.55)",
+    "heat": 4.5,
+    "aiLabel": "Glyphosate Acid Eq.",
+    "aiFactor": 0.74
+  },
+  {
+    "id": "paraquat_tc",
+    "code": "AG-114",
+    "cas": "1910-42-5",
+    "name": "Paraquat Dichloride (Bipyridylium Herbicide)",
+    "hi": "\u092a\u0948\u0930\u093e\u0915\u094d\u0935\u093e\u091f \u0921\u093e\u0907\u0915\u094d\u0932\u094b\u0930\u093e\u0907\u0921",
+    "formula": "C\u2081\u2082H\u2081\u2084Cl\u2082N\u2082",
+    "sg": 1.26,
+    "ph": 6.2,
+    "role": "solvent_sl",
+    "group": "Herbicide SL",
+    "color": "rgba(16, 185, 129, 0.65)",
+    "heat": 1.2,
+    "aiLabel": "Paraquat Ion AI",
+    "aiFactor": 0.72
+  }
+];
+const COMPLETE_PESTICIDE_FORMULATIONS = {
+  "prof_40_cyp_4_ec": {
+    "name": "Profenofos 40% + Cypermethrin 4% EC",
+    "code": "PEST-EC-01",
+    "grade": "EC",
+    "steps": [
+      {
+        "id": "profenofos_tc",
+        "g": 435
+      },
+      {
+        "id": "cypermethrin_tc",
+        "g": 44
+      },
+      {
+        "id": "cween_20_p",
+        "g": 55
+      },
+      {
+        "id": "criton_x100_p",
+        "g": 25
+      },
+      {
+        "id": "xylene_mix",
+        "g": 441
+      }
+    ]
+  },
+  "chlor_50_cyp_5_ec": {
+    "name": "Chlorpyrifos 50% + Cypermethrin 5% EC",
+    "code": "PEST-EC-02",
+    "grade": "EC",
+    "steps": [
+      {
+        "id": "chlorpyrifos_tc",
+        "g": 532
+      },
+      {
+        "id": "cypermethrin_tc",
+        "g": 55
+      },
+      {
+        "id": "cween_80_p",
+        "g": 60
+      },
+      {
+        "id": "xylene_mix",
+        "g": 353
+      }
+    ]
+  },
+  "chlor_20_ec": {
+    "name": "Chlorpyrifos 20% EC",
+    "code": "PEST-EC-03",
+    "grade": "EC",
+    "steps": [
+      {
+        "id": "chlorpyrifos_tc",
+        "g": 213
+      },
+      {
+        "id": "cween_20_p",
+        "g": 50
+      },
+      {
+        "id": "toluene_solv",
+        "g": 737
+      }
+    ]
+  },
+  "prof_50_ec": {
+    "name": "Profenofos 50% EC",
+    "code": "PEST-EC-04",
+    "grade": "EC",
+    "steps": [
+      {
+        "id": "profenofos_tc",
+        "g": 543
+      },
+      {
+        "id": "cween_80_p",
+        "g": 55
+      },
+      {
+        "id": "xylene_mix",
+        "g": 402
+      }
+    ]
+  },
+  "cyp_25_ec": {
+    "name": "Cypermethrin 25% EC",
+    "code": "PEST-EC-05",
+    "grade": "EC",
+    "steps": [
+      {
+        "id": "cypermethrin_tc",
+        "g": 275
+      },
+      {
+        "id": "cween_20_p",
+        "g": 50
+      },
+      {
+        "id": "xylene_mix",
+        "g": 675
+      }
+    ]
+  },
+  "lambda_5_ec": {
+    "name": "Lambda-Cyhalothrin 5% EC",
+    "code": "PEST-EC-06",
+    "grade": "EC",
+    "steps": [
+      {
+        "id": "lambda_tc",
+        "g": 54
+      },
+      {
+        "id": "cween_20_p",
+        "g": 55
+      },
+      {
+        "id": "xylene_mix",
+        "g": 891
+      }
+    ]
+  },
+  "imid_178_sl": {
+    "name": "Imidacloprid 17.8% SL",
+    "code": "PEST-SL-01",
+    "grade": "SL",
+    "steps": [
+      {
+        "id": "imidacloprid_tc",
+        "g": 185
+      },
+      {
+        "id": "dmf_solv",
+        "g": 310
+      },
+      {
+        "id": "criton_x100_p",
+        "g": 25
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 480
+      }
+    ]
+  },
+  "glyph_41_sl": {
+    "name": "Glyphosate 41% SL",
+    "code": "PEST-SL-02",
+    "grade": "SL",
+    "steps": [
+      {
+        "id": "glyphosate_ipa",
+        "g": 554
+      },
+      {
+        "id": "criton_x100_p",
+        "g": 45
+      },
+      {
+        "id": "silicon_defoam",
+        "g": 5
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 396
+      }
+    ]
+  },
+  "paraquat_24_sl": {
+    "name": "Paraquat Dichloride 24% SL",
+    "code": "PEST-SL-03",
+    "grade": "SL",
+    "steps": [
+      {
+        "id": "paraquat_tc",
+        "g": 333
+      },
+      {
+        "id": "criton_x100_p",
+        "g": 35
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 632
+      }
+    ]
+  },
+  "carb_50_sc": {
+    "name": "Carbendazim 50% SC",
+    "code": "PEST-SC-01",
+    "grade": "SC",
+    "steps": [
+      {
+        "id": "carbendazim_tc",
+        "g": 526
+      },
+      {
+        "id": "na_ligno_p",
+        "g": 30
+      },
+      {
+        "id": "xanthan_p",
+        "g": 4
+      },
+      {
+        "id": "meg_pest",
+        "g": 50
+      },
+      {
+        "id": "silicon_defoam",
+        "g": 2
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 388
+      }
+    ]
+  },
+  "fipronil_5_sc": {
+    "name": "Fipronil 5% SC",
+    "code": "PEST-SC-02",
+    "grade": "SC",
+    "steps": [
+      {
+        "id": "fipronil_tc",
+        "g": 53
+      },
+      {
+        "id": "na_ligno_p",
+        "g": 25
+      },
+      {
+        "id": "xanthan_p",
+        "g": 4
+      },
+      {
+        "id": "meg_pest",
+        "g": 50
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 868
+      }
+    ]
+  },
+  "thiamethoxam_25_wg": {
+    "name": "Thiamethoxam 25% WG",
+    "code": "PEST-WG-01",
+    "grade": "WG",
+    "steps": [
+      {
+        "id": "thiamethoxam_tc",
+        "g": 260
+      },
+      {
+        "id": "na_ligno_p",
+        "g": 60
+      },
+      {
+        "id": "sls_p",
+        "g": 30
+      },
+      {
+        "id": "bentonite_p",
+        "g": 650
+      }
+    ]
+  },
+  "manc_75_wg": {
+    "name": "Mancozeb 75% WG",
+    "code": "PEST-WG-02",
+    "grade": "WG",
+    "steps": [
+      {
+        "id": "mancozeb_tc",
+        "g": 852
+      },
+      {
+        "id": "na_ligno_p",
+        "g": 60
+      },
+      {
+        "id": "sls_p",
+        "g": 35
+      },
+      {
+        "id": "bentonite_p",
+        "g": 53
+      }
+    ]
+  },
+  "azoxy_182_tebu_114_sc": {
+    "name": "Azoxystrobin 18.2% + Tebuconazole 11.4% SC",
+    "code": "PEST-SC-03",
+    "grade": "SC Combo",
+    "steps": [
+      {
+        "id": "azoxystrobin_tc",
+        "g": 192
+      },
+      {
+        "id": "tebuconazole_tc",
+        "g": 121
+      },
+      {
+        "id": "na_ligno_p",
+        "g": 30
+      },
+      {
+        "id": "xanthan_p",
+        "g": 4
+      },
+      {
+        "id": "meg_pest",
+        "g": 50
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 603
+      }
+    ]
+  },
+  "emamectin_5_sg": {
+    "name": "Emamectin Benzoate 5% SG/WG",
+    "code": "PEST-WG-03",
+    "grade": "SG/WG",
+    "steps": [
+      {
+        "id": "emamectin_tc",
+        "g": 54
+      },
+      {
+        "id": "sls_p",
+        "g": 25
+      },
+      {
+        "id": "na_ligno_p",
+        "g": 40
+      },
+      {
+        "id": "bentonite_p",
+        "g": 881
+      }
+    ]
+  },
+  "coc_50_sc": {
+    "name": "Copper Oxychloride 50% SC",
+    "code": "PEST-SC-04",
+    "grade": "SC",
+    "steps": [
+      {
+        "id": "copper_oxycl_ag",
+        "g": 860
+      },
+      {
+        "id": "na_ligno_p",
+        "g": 25
+      },
+      {
+        "id": "xanthan_p",
+        "g": 3
+      },
+      {
+        "id": "meg_pest",
+        "g": 40
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 72
+      }
+    ]
+  },
+  "prof_alkali_test": {
+    "name": "Alkaline Hydrolysis Stress Test (OP + KOH)",
+    "code": "QC-TEST-01",
+    "grade": "Stress Test",
+    "steps": [
+      {
+        "id": "profenofos_tc",
+        "g": 250
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 650
+      },
+      {
+        "id": "koh_buf",
+        "g": 100
+      }
+    ]
+  },
+  "oil_water_split_test": {
+    "name": "Unemulsified Oil-Water Phase Split Test",
+    "code": "QC-TEST-02",
+    "grade": "Phase Test",
+    "steps": [
+      {
+        "id": "chlorpyrifos_tc",
+        "g": 250
+      },
+      {
+        "id": "xylene_mix",
+        "g": 250
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 500
+      }
+    ]
+  }
+};
+
+(function initCompletePesticideLibrary() {
+  if (typeof PEST_CHEMICALS !== 'undefined') {
+    EXTRA_PEST_CHEMICALS.forEach(item => {
+      if (!PEST_CHEMICALS.some(existing => existing.id === item.id)) {
+        PEST_CHEMICALS.push(item);
+      }
+    });
+    if (typeof renderChemList === 'function') renderChemList();
+  }
+
+  const selectEl = document.getElementById('recipeSelect');
+  if (selectEl) {
+    Object.entries(COMPLETE_PESTICIDE_FORMULATIONS).forEach(([key, cfg]) => {
+      if (typeof PEST_RECIPES !== 'undefined') {
+        PEST_RECIPES[key] = cfg.steps;
+      }
+      const exists = Array.from(selectEl.options).some(opt => opt.value === key);
+      if (!exists) {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = `[${cfg.code}] ${cfg.name} (${cfg.grade})`;
+        selectEl.appendChild(opt);
+      }
+    });
+  }
+})();
+
 resizeCanvas();
 renderCategories();
 renderChemList();
