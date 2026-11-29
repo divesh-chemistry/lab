@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>360° CDH Pesticide Formulation & Compatibility R&D Lab</title>
+<style>
+  :root {
+    --bg: #070d19;
+    --panel: rgba(11, 20, 38, 0.95);
+    --card: #12203b;
+    --card-hover: #192b4f;
+    --border: rgba(56, 189, 248, 0.28);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --rose: #f43f5e;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  html, body {
+    width: 100%; height: 100%; min-height: 540px;
+    background: var(--bg); color: var(--text);
+    overflow: hidden; user-select: none; -webkit-user-select: none;
+  }
+  #app { position: relative; width: 100vw; height: 100vh; min-height: 540px; overflow: hidden; }
+  #pestCanvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #pestCanvas:active { cursor: grabbing; }
+
+  .top-bar {
+    position: absolute; top: 10px; left: 10px; right: 10px; z-index: 20;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 8px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .pest-badge {
+    background: linear-gradient(135deg, #059669, #10b981); color: #04130d;
+    font-weight: 800; font-size: 12px; padding: 4px 8px; border-radius: 6px;
+  }
+  .title-wrap h1 { font-size: 13.5px; font-weight: 700; color: #fff; }
+  .title-wrap p { font-size: 11px; color: var(--emerald); }
+
+  .nav-pills, .form-pills { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .pill-btn {
+    background: rgba(30, 41, 59, 0.9); color: var(--muted); border: 1px solid rgba(148,163,184,0.25);
+    border-radius: 7px; padding: 5px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .pill-btn:hover { color: #fff; border-color: var(--cyan); }
+  .pill-btn.active { background: rgba(14, 165, 233, 0.28); color: #fff; border-color: var(--cyan); }
+  .pill-btn.form-active { background: rgba(16, 185, 129, 0.28); color: #6ee7b7; border-color: var(--emerald); }
+
+  .chem-drawer {
+    position: absolute; top: 66px; left: 10px; width: 318px; max-height: calc(100vh - 135px);
+    z-index: 19; background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    display: flex; flex-direction: column; box-shadow: 0 8px 28px rgba(0,0,0,0.55);
+    transition: transform 0.25s ease;
+  }
+  .chem-drawer.collapsed { transform: translateX(-338px); }
+  .drawer-head { padding: 9px; border-bottom: 1px solid rgba(148,163,184,0.18); }
+  .search-mode-row { display: flex; gap: 4px; margin-bottom: 6px; }
+  .mode-btn {
+    flex: 1; padding: 4px 6px; font-size: 10.5px; font-weight: 700; border-radius: 6px;
+    border: 1px solid rgba(148,163,184,0.25); background: var(--card); color: var(--muted); cursor: pointer;
+  }
+  .mode-btn.active { background: rgba(16, 185, 129, 0.25); color: #fff; border-color: var(--emerald); }
+  .search-input {
+    width: 100%; background: #060b16; border: 1px solid var(--emerald); border-radius: 8px;
+    padding: 6px 9px; color: #fff; font-size: 12px; outline: none;
+  }
+  .formula-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .f-chip {
+    background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.35); color: #6ee7b7;
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; cursor: pointer;
+  }
+  .f-chip:hover { background: var(--emerald); color: #04130d; }
+
+  .cat-strip {
+    display: flex; gap: 4px; overflow-x: auto; padding: 6px 9px;
+    border-bottom: 1px solid rgba(148,163,184,0.15); scrollbar-width: none;
+  }
+  .cat-strip::-webkit-scrollbar { display: none; }
+  .cat-pill {
+    white-space: nowrap; font-size: 10.5px; font-weight: 600; padding: 3px 8px; border-radius: 12px;
+    background: var(--card); color: var(--muted); border: 1px solid transparent; cursor: pointer;
+  }
+  .cat-pill.active { background: var(--cyan); color: #06101e; font-weight: 700; }
+
+  .chem-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .chem-card {
+    background: var(--card); border: 1px solid rgba(148,163,184,0.18); border-radius: 9px; padding: 7px 9px;
+  }
+  .chem-card:hover { border-color: var(--emerald); background: var(--card-hover); }
+  .chem-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+  .chem-name { font-size: 11.5px; font-weight: 700; color: #fff; }
+  .chem-hindi { font-size: 10.5px; color: #6ee7b7; }
+  .chem-formula {
+    background: rgba(56,189,248,0.18); border: 1px solid rgba(56,189,248,0.45); color: #7dd3fc;
+    font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; white-space: nowrap;
+  }
+  .chem-meta { font-size: 10px; color: var(--muted); margin: 4px 0 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .dose-row { display: flex; gap: 4px; }
+  .dose-btn {
+    flex: 1; background: rgba(16,185,129,0.2); border: 1px solid rgba(16,185,129,0.4);
+    color: #d1fae5; font-size: 10.5px; font-weight: 700; padding: 4px 0; border-radius: 5px; cursor: pointer;
+  }
+  .dose-btn:hover { background: var(--emerald); color: #04130d; }
+
+  .telemetry-hud {
+    position: absolute; top: 66px; right: 10px; width: 300px; max-height: calc(100vh - 135px);
+    overflow-y: auto; z-index: 18; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px; box-shadow: 0 8px 28px rgba(0,0,0,0.55);
+  }
+  .hud-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-bottom: 6px; margin-bottom: 8px; border-bottom: 1px solid rgba(148,163,184,0.18);
+  }
+  .hud-header h2 { font-size: 11.5px; font-weight: 700; color: var(--emerald); text-transform: uppercase; }
+  .type-badge {
+    background: rgba(56,189,248,0.2); border: 1px solid var(--cyan); color: #7dd3fc;
+    font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+  }
+
+  .meter-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 8px; }
+  .meter-box {
+    background: var(--card); border: 1px solid rgba(148,163,184,0.18); border-radius: 8px;
+    padding: 5px; text-align: center;
+  }
+  .meter-lbl { font-size: 9.5px; color: var(--muted); }
+  .meter-val { font-size: 13px; font-weight: 800; color: #fff; margin-top: 2px; }
+  .meter-sub { font-size: 9px; color: var(--emerald); }
+
+  .compat-box {
+    background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 8px; padding: 7px 8px; margin-bottom: 8px;
+  }
+  .compat-title { font-size: 10.5px; font-weight: 700; color: #fde68a; margin-bottom: 4px; }
+  .compat-log { font-size: 10.5px; color: #e2e8f0; line-height: 1.38; max-height: 70px; overflow-y: auto; }
+
+  .ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 8px; }
+  .ai-cell {
+    background: rgba(18, 32, 59, 0.85); border: 1px solid rgba(16,185,129,0.22);
+    border-radius: 6px; padding: 5px 6px;
+  }
+  .ai-cell span { display: block; font-size: 9.5px; color: var(--muted); }
+  .ai-cell strong { font-size: 11px; color: #6ee7b7; }
+
+  .batch-list {
+    background: rgba(8, 15, 30, 0.9); border: 1px solid rgba(148,163,184,0.18);
+    border-radius: 8px; padding: 6px; max-height: 105px; overflow-y: auto; margin-bottom: 8px;
+  }
+  .batch-item {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; padding: 3px 4px; border-bottom: 1px solid rgba(148,163,184,0.12);
+  }
+  .batch-item:last-child { border-bottom: none; }
+  .rm-btn {
+    background: rgba(244,63,94,0.22); color: #fda4af; border: none; border-radius: 4px;
+    padding: 1px 5px; font-size: 10px; cursor: pointer; margin-left: 6px;
+  }
+
+  .hud-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+  .act-btn {
+    border: none; border-radius: 7px; padding: 6px 4px; font-size: 11px; font-weight: 700;
+    cursor: pointer; color: #fff; text-align: center;
+  }
+  .btn-report { background: linear-gradient(135deg, #059669, #10b981); }
+  .btn-shelf { background: linear-gradient(135deg, #0284c7, #0ea5e9); }
+  .btn-clear { background: rgba(244, 63, 94, 0.25); border: 1px solid var(--rose); color: #fda4af; }
+
+  .bottom-bar {
+    position: absolute; bottom: 10px; left: 10px; right: 10px; z-index: 20;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 7px 14px;
+  }
+  .ctrl-group { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; }
+  .ctrl-group input[type=range] { width: 100px; accent-color: var(--emerald); cursor: pointer; }
+  .recipe-select {
+    background: #060b16; color: #fff; border: 1px solid var(--cyan); border-radius: 7px;
+    padding: 5px 8px; font-size: 11.5px; font-weight: 600; outline: none; cursor: pointer;
+  }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(2, 6, 17, 0.85); z-index: 50;
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-card {
+    background: #0f172a; border: 1px solid var(--emerald); border-radius: 14px;
+    width: 100%; max-width: 680px; max-height: 88vh; overflow-y: auto; padding: 18px;
+  }
+  .rep-table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12px; }
+  .rep-table th, .rep-table td { border: 1px solid rgba(148,163,184,0.22); padding: 6px 8px; text-align: left; }
+  .rep-table th { background: rgba(16,185,129,0.16); color: #6ee7b7; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="pestCanvas"></canvas>
+
+  <div class="top-bar">
+    <div class="brand">
+      <span class="pest-badge">PESTICIDE R&amp;D</span>
+      <div class="title-wrap">
+        <h1>Agrochemical &amp; Pesticide Formulation Lab</h1>
+        <p id="stationSubtitle">Station: Emulsion &amp; Suspension Vessel (0°) • EC / SC / SL / WG Formulation</p>
+      </div>
+    </div>
+
+    <div class="form-pills">
+      <span style="font-size:10.5px;color:#94a3b8;font-weight:700;">Vessel:</span>
+      <button class="pill-btn form-active" data-vessel="beaker" onclick="setVessel('beaker')">🥛 Mix Beaker</button>
+      <button class="pill-btn" data-vessel="flask" onclick="setVessel('flask')">🧪 Emulsion Flask</button>
+      <button class="pill-btn" data-vessel="reactor" onclick="setVessel('reactor')">⚗️ Jacketed Reactor</button>
+    </div>
+
+    <div class="nav-pills">
+      <a class="pill-btn" href="/">🧪 Fertilizer Lab</a>
+      <button class="pill-btn active" onclick="focusAngle(0, 'Emulsion & Suspension Vessel (0°)')">⚗️ Mixer</button>
+      <button class="pill-btn" onclick="focusAngle(-58, 'Technical & Surfactant Rack (-58°)')">🧴 Actives Rack</button>
+      <button class="pill-btn" onclick="focusAngle(58, 'Spontaneity, Foam & pH QC (+58°)')">📊 QC Bench</button>
+      <button class="pill-btn" id="spinBtn" onclick="toggleSpin()">🔄 360° Spin</button>
+    </div>
+  </div>
+
+  <!-- LEFT: PESTICIDE ACTIVES, SOLVENTS, EMULSIFIERS & ADJUVANTS -->
+  <div class="chem-drawer" id="chemDrawer">
+    <div class="drawer-head">
+      <div class="search-mode-row">
+        <button class="mode-btn active" id="modeAll" onclick="setSearchMode('all')">All (Name / Code / CAS)</button>
+        <button class="mode-btn" id="modeFormula" onclick="setSearchMode('formula')">🧪 Formula / AI</button>
+      </div>
+      <input type="text" id="chemSearch" class="search-input" placeholder="Search Chlorpyrifos, Profenofos, Imidacloprid, Xylene, C10H12..." oninput="renderChemList()">
+      <div class="formula-chips">
+        <span class="f-chip" onclick="quickSearch('Profenofos')">Profenofos</span>
+        <span class="f-chip" onclick="quickSearch('Cypermethrin')">Cypermethrin</span>
+        <span class="f-chip" onclick="quickSearch('Chlorpyrifos')">Chlorpyrifos</span>
+        <span class="f-chip" onclick="quickSearch('Imidacloprid')">Imidacloprid</span>
+        <span class="f-chip" onclick="quickSearch('Mancozeb')">Mancozeb</span>
+        <span class="f-chip" onclick="quickSearch('Carbendazim')">Carbendazim</span>
+        <span class="f-chip" onclick="quickSearch('Xylene')">Xylene</span>
+        <span class="f-chip" onclick="quickSearch('Cween')">Cween 20</span>
+        <span class="f-chip" onclick="quickSearch('Xanthan')">Xanthan</span>
+      </div>
+    </div>
+    <div class="cat-strip" id="catStrip"></div>
+    <div class="chem-list" id="chemList"></div>
+  </div>
+
+  <!-- RIGHT: FORMULATION QC, COMPATIBILITY & ACTIVE INGREDIENT ASSAY -->
+  <div class="telemetry-hud">
+    <div class="hud-header">
+      <h2>Formulation QC</h2>
+      <span class="type-badge" id="formTypeBadge">SL / LIQUID</span>
+    </div>
+
+    <div class="meter-grid">
+      <div class="meter-box">
+        <div class="meter-lbl">pH (5% aq)</div>
+        <div class="meter-val" id="valPh" style="color:#38bdf8;">7.00</div>
+        <div class="meter-sub" id="lblPhNote">Neutral</div>
+      </div>
+      <div class="meter-box">
+        <div class="meter-lbl">Batch Temp</div>
+        <div class="meter-val" id="valTemp" style="color:#fbbf24;">25.0°C</div>
+        <div class="meter-sub" id="lblHeatNote">Exotherm: 0.0°</div>
+      </div>
+      <div class="meter-box">
+        <div class="meter-lbl">Total Mass</div>
+        <div class="meter-val" id="valMass">0 g</div>
+        <div class="meter-sub" id="valVol">0 mL</div>
+      </div>
+      <div class="meter-box">
+        <div class="meter-lbl">Emulsion / Susp.</div>
+        <div class="meter-val" id="valDisp" style="color:#10b981;font-size:11.5px;">READY</div>
+        <div class="meter-sub" id="valFoam">Foam: Low</div>
+      </div>
+      <div class="meter-box">
+        <div class="meter-lbl">Density</div>
+        <div class="meter-val" id="valSg">1.000</div>
+        <div class="meter-sub">g/mL</div>
+      </div>
+      <div class="meter-box">
+        <div class="meter-lbl">Viscosity</div>
+        <div class="meter-val" id="valVisc">1 cP</div>
+        <div class="meter-sub" id="valClass">General</div>
+      </div>
+    </div>
+
+    <div class="compat-box">
+      <div class="compat-title">⚗️ Chemical Compatibility &amp; Stability Check</div>
+      <div class="compat-log" id="compatLog">Add technical active ingredients, solvents, emulsifiers, and stabilizers to test formulation stability.</div>
+    </div>
+
+    <div class="ai-grid" id="aiGrid"></div>
+
+    <div class="batch-list" id="batchList"></div>
+
+    <div class="hud-actions">
+      <button class="act-btn btn-shelf" onclick="toggleDrawer()">🧪 Actives</button>
+      <button class="act-btn btn-report" onclick="openReport()">📋 Batch Sheet</button>
+      <button class="act-btn btn-clear" onclick="resetLab()">🗑️ Clear</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM CONTROLS & PRESET PESTICIDE FORMULATIONS -->
+  <div class="bottom-bar">
+    <div class="ctrl-group">
+      <span>🌀 Homogenizer / Stirrer:</span>
+      <input type="range" id="rpmSlider" min="0" max="1500" step="50" value="500" oninput="updateControls()">
+      <span id="rpmLabel" style="color:var(--emerald);min-width:65px;">500 RPM</span>
+    </div>
+
+    <div class="ctrl-group">
+      <span>🔥 Jacket Temp:</span>
+      <input type="range" id="heatSlider" min="20" max="85" step="1" value="25" oninput="updateControls()">
+      <span id="heatLabel" style="color:var(--amber);min-width:44px;">25°C</span>
+    </div>
+
+    <div class="ctrl-group">
+      <span>📗 Preset Pesticide Recipes:</span>
+      <select class="recipe-select" id="recipeSelect" onchange="loadRecipe(this.value)">
+        <option value="">-- Load Pesticide Formulation --</option>
+        <option value="prof_cyp_ec">Profenofos 40% + Cypermethrin 4% EC</option>
+        <option value="chlor_cyp_ec">Chlorpyrifos 50% + Cypermethrin 5% EC</option>
+        <option value="imid_sl">Imidacloprid 17.8% SL Soluble Concentrate</option>
+        <option value="carb_sc">Carbendazim 50% SC Suspension Concentrate</option>
+        <option value="manc_wg">Mancozeb 75% WG Wettable Granule Premix</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<!-- BATCH REPORT MODAL -->
+<div class="modal-bg" id="reportModal">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:8px;">
+      <div>
+        <h2 style="font-size:16px;color:#10b981;">Pesticide Formulation &amp; QC Batch Sheet</h2>
+        <p style="font-size:11px;color:#94a3b8;" id="repTimestamp"></p>
+      </div>
+      <button class="pill-btn" onclick="closeReport()">✖ Close</button>
+    </div>
+    <div id="reportBody" style="margin-top:10px;font-size:12px;"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+      <button class="act-btn btn-shelf" style="padding:8px 14px;" onclick="window.print()">🖨️ Print / Save PDF</button>
+      <button class="act-btn btn-clear" style="padding:8px 14px;" onclick="closeReport()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const PEST_CHEMICALS = [
+  // INSECTICIDES & FUNGICIDES (ACTIVE INGREDIENTS)
+  { id:'profenofos_tc', code:'AG-101', cas:'41198-08-7', name:'Profenofos Technical (OP Insecticide)', hi:'प्रोफेनोफॉस टेक्निकल', formula:'C₁₁H₁₅BrClO₃PS', sg:1.45, ph:5.2, role:'ai_op', group:'Organophosphate', color:'rgba(245, 158, 11, 0.72)', heat:2.0, aiLabel:'Profenofos AI', aiFactor:0.92 },
+  { id:'chlorpyrifos_tc', code:'AG-102', cas:'2921-88-2', name:'Chlorpyrifos Technical (OP Insecticide)', hi:'क्लोरपायरीफॉस टेक्निकल', formula:'C₉H₁₁Cl₃NO₃PS', sg:1.44, ph:5.6, role:'ai_op', group:'Organophosphate', color:'rgba(217, 119, 6, 0.75)', heat:1.8, aiLabel:'Chlorpyrifos AI', aiFactor:0.94 },
+  { id:'cypermethrin_tc', code:'AG-103', cas:'52315-07-8', name:'Cypermethrin Technical (Pyrethroid)', hi:'साइपरमेथ्रिन टेक्निकल', formula:'C₂₂H₁₉Cl₂NO₃', sg:1.25, ph:6.0, role:'ai_pyr', group:'Pyrethroid', color:'rgba(253, 224, 71, 0.68)', heat:1.2, aiLabel:'Cypermethrin AI', aiFactor:0.91 },
+  { id:'imidacloprid_tc', code:'AG-104', cas:'138261-41-3', name:'Imidacloprid Technical (Neonicotinoid)', hi:'इमिडाक्लोप्रिड टेक्निकल', formula:'C₉H₁₀ClN₅O₂', sg:1.54, ph:6.6, role:'ai_neo', group:'Neonicotinoid', color:'rgba(241, 245, 249, 0.65)', heat:-1.0, aiLabel:'Imidacloprid AI', aiFactor:0.96 },
+  { id:'carbendazim_tc', code:'AG-105', cas:'10605-21-7', name:'Carbendazim Technical (Benzimidazole Fungicide)', hi:'कार्बेन्डाजिम टेक्निकल', formula:'C₉H₉N₃O₂', sg:1.48, ph:7.2, role:'ai_sc', group:'Fungicide (SC)', color:'rgba(248, 250, 252, 0.88)', heat:0.4, aiLabel:'Carbendazim AI', aiFactor:0.95 },
+  { id:'mancozeb_tc', code:'AG-106', cas:'8018-01-7', name:'Mancozeb Technical (Mn/Zn EBDC Fungicide)', hi:'मैंकोजेब टेक्निकल', formula:'(C₄H₆MnN₂S₄)ₓZnᵧ', sg:1.72, ph:6.8, role:'ai_sc', group:'Fungicide (WG/SC)', color:'rgba(253, 224, 71, 0.85)', heat:0.2, aiLabel:'Mancozeb AI', aiFactor:0.88 },
+  { id:'copper_oxycl_ag', code:'027835', cas:'1332-40-7', name:'Copper Oxychloride (Contact Fungicide)', hi:'कॉपर ऑक्सीक्लोराइड', formula:'Cu₂(OH)₃Cl', sg:3.72, ph:6.8, role:'ai_sc', group:'Copper Fungicide', color:'rgba(16, 185, 129, 0.82)', heat:0.1, aiLabel:'Copper AI', aiFactor:0.58 },
+
+  // SOLVENTS & CARRIERS (CDH CATALOGUE)
+  { id:'xylene_mix', code:'030580', cas:'1330-20-7', name:'Xylene Mixture (EC Aromatic Solvent)', hi:'ज़ाइलीन सॉल्वेंट (EC हेतु)', formula:'C₈H₁₀', sg:0.86, ph:7.0, role:'solvent_org', color:'rgba(224, 242, 254, 0.42)', heat:1.0 },
+  { id:'toluene_solv', code:'775500', cas:'108-88-3', name:'Toluene AR / Solvent Grade', hi:'टोल्यून सॉल्वेंट', formula:'C₇H₈', sg:0.87, ph:7.0, role:'solvent_org', color:'rgba(224, 242, 254, 0.42)', heat:1.0 },
+  { id:'dmf_solv', code:'723600', cas:'68-12-2', name:'N,N-Dimethyl Formamide (DMF)', hi:'डाइमेथिल फॉर्मामाइड (SL सॉल्वेंट)', formula:'C₃H₇NO', sg:0.94, ph:7.4, role:'solvent_sl', color:'rgba(224, 242, 254, 0.42)', heat:3.5 },
+  { id:'nmp_solv', code:'753020', cas:'872-50-4', name:'N-Methyl-2-Pyrrolidone (NMP)', hi:'NMP सॉल्वेंट', formula:'C₅H₉NO', sg:1.03, ph:7.8, role:'solvent_sl', color:'rgba(224, 242, 254, 0.42)', heat:4.0 },
+  { id:'dmso_pest', code:'728300', cas:'67-68-5', name:'Dimethyl Sulphoxide (DMSO)', hi:'डाइमेथिल सल्फॉक्साइड', formula:'C₂H₆OS', sg:1.10, ph:7.2, role:'solvent_sl', color:'rgba(226, 232, 240, 0.42)', heat:2.8 },
+  { id:'dm_water_pest', code:'025600', cas:'7732-18-5', name:'D.M. Water (Deionized Water)', hi:'डी.एम. वाटर', formula:'H₂O', sg:1.00, ph:7.0, role:'solvent_aq', color:'rgba(56, 189, 248, 0.42)', heat:0.0 },
+  { id:'meg_pest', code:'028540', cas:'107-21-1', name:'Ethylene Glycol (MEG Anti-Freeze)', hi:'मोनो एथिलीन ग्लाइकॉल', formula:'C₂H₆O₂', sg:1.11, ph:7.0, role:'solvent_aq', color:'rgba(203, 213, 225, 0.45)', heat:1.2 },
+
+  // EMULSIFIERS, WETTING AGENTS, DISPERSANTS & THICKENERS
+  { id:'cween_20_p', code:'056240', cas:'9005-64-5', name:'Cween 20 (Polysorbate 20 Emulsifier)', hi:'क्वीन 20 इमल्सीफायर', formula:'C₅₈H₁₁₄O₂₆', sg:1.10, ph:6.5, role:'emulsifier', visc:45, color:'rgba(253, 230, 138, 0.5)', heat:0.8 },
+  { id:'cween_80_p', code:'056023', cas:'9005-65-6', name:'Cween 80 (Polysorbate 80 Spreader)', hi:'क्वीन 80 स्प्रेडर/इमल्सीफायर', formula:'C₆₄H₁₂₄O₂₆', sg:1.08, ph:6.5, role:'emulsifier', visc:65, color:'rgba(253, 230, 138, 0.52)', heat:0.9 },
+  { id:'criton_x100_p', code:'030632', cas:'9002-93-1', name:'Criton X-100 (Non-Ionic Wetting Agent)', hi:'क्राइटन X-100 वेटिंग एजेंट', formula:'C₃₄H₆₂O₁₁', sg:1.07, ph:6.8, role:'wetting', visc:35, color:'rgba(254, 249, 195, 0.48)', heat:1.2 },
+  { id:'sls_p', code:'030175', cas:'151-21-3', name:'Sodium Lauryl Sulphate (Anionic Wetting)', hi:'सोडियम लॉरिल सल्फेट', formula:'C₁₂H₂₅NaO₄S', sg:1.05, ph:7.8, role:'wetting', foam:28, color:'rgba(248, 250, 252, 0.6)', heat:-1.5 },
+  { id:'na_ligno_p', code:'030138', cas:'8061-51-6', name:'Sodium Lignosulfonate (SC/WG Dispersant)', hi:'सोडियम लिग्नोसल्फोनेट डिस्पर्सेंट', formula:'C₂₀H₂₄Na₂O₁₀S₂', sg:1.35, ph:8.2, role:'dispersant', visc:30, color:'rgba(120, 53, 15, 0.85)', heat:0.5 },
+  { id:'xanthan_p', code:'268835', cas:'11138-66-2', name:'Xanthan Gum (SC Thickener)', hi:'ज़ैंथन गम थिकनर', formula:'(C₃₅H₄₉O₂₉)ₙ', sg:1.50, ph:7.0, role:'thickener', visc:1600, color:'rgba(254, 243, 199, 0.6)', heat:0.2 },
+  { id:'bentonite_p', code:'026022', cas:'1302-78-9', name:'Bentonite Powder (Anti-Settling Clay)', hi:'बेंटोनाइट क्ले', formula:'H₂Al₂O₆Si', sg:2.40, ph:8.6, role:'thickener', visc:580, color:'rgba(214, 211, 209, 0.75)', heat:0.1 },
+  { id:'silicone_defoam', code:'015067', cas:'63148-62-9', name:'Silicon Oil / Antifoam', hi:'सिलिकॉन एंटीफोम', formula:'(C₂H₆OSi)ₙ', sg:0.97, ph:7.0, role:'antifoam', foam:-35, color:'rgba(248, 250, 252, 0.6)', heat:0.0 },
+  { id:'citric_buf', code:'027984', cas:'77-92-9', name:'Citric Acid Anhydrous (pH Buffer)', hi:'सिट्रिक एसिड (pH बफर)', formula:'C₆H₈O₇', sg:1.66, ph:2.4, role:'acid_buf', color:'rgba(255, 255, 255, 0.45)', heat:-2.5 },
+  { id:'koh_buf', code:'029610', cas:'1310-58-3', name:'Potassium Hydroxide (Alkaline Neutralizer)', hi:'पोटेशियम हाइड्रॉक्साइड', formula:'KOH', sg:2.04, ph:13.2, role:'base_buf', color:'rgba(241, 245, 249, 0.5)', heat:26.0 }
+];
+
+const state = {
+  yaw: 0,
+  autoSpin: false,
+  vessel: 'beaker',
+  rpm: 500,
+  heaterTemp: 25,
+  liveTemp: 25.0,
+  deltaT: 0.0,
+  batch: [],
+  pourAnim: null,
+  bubbles: [],
+  stirAngle: 0,
+  selectedCat: 'All',
+  searchMode: 'all'
+};
+
+function addChemical(id, grams) {
+  const chem = PEST_CHEMICALS.find(c => c.id === id);
+  if (!chem) return;
+  const ex = state.batch.find(b => b.chem.id === id);
+  if (ex) ex.grams += grams;
+  else state.batch.push({ chem, grams });
+
+  state.pourAnim = {
+    color: chem.color.replace(/[\d.]+\)$/, '0.92)'),
+    formula: chem.formula,
+    grams,
+    timer: 50
+  };
+  recalculateFormulation();
+  renderBatchList();
+}
+
+function removeChemical(idx) {
+  state.batch.splice(idx, 1);
+  recalculateFormulation();
+  renderBatchList();
+}
+
+function resetLab() {
+  state.batch = [];
+  state.deltaT = 0;
+  state.liveTemp = 25.0;
+  state.heaterTemp = 25;
+  document.getElementById('heatSlider').value = 25;
+  document.getElementById('heatLabel').textContent = '25°C';
+  recalculateFormulation();
+  renderBatchList();
+}
+
+function recalculateFormulation() {
+  let totalMass = 0, totalVol = 0, heatKj = 0, viscScore = 0, foamScore = 10;
+  let hasOrgSolvent = false, hasEmulsifier = false, hasWater = false, hasSlSolvent = false, hasDisp = false, hasThick = false;
+  let hasOP = false, hasAlkaline = false, hasSolidAI = false;
+  let rSum = 0, gSum = 0, bSum = 0, cW = 0, phSum = 0;
+  const aiMap = {};
+  const notes = [];
+
+  state.batch.forEach(({ chem, grams }) => {
+    totalMass += grams;
+    totalVol += grams / (chem.sg || 1.0);
+    phSum += chem.ph * grams;
+    if (chem.heat) heatKj += (grams / 100) * chem.heat;
+    if (chem.visc) viscScore += (grams / 10) * chem.visc;
+    if (chem.foam) foamScore += (grams / 5) * chem.foam;
+
+    if (chem.role === 'solvent_org') hasOrgSolvent = true;
+    if (chem.role === 'solvent_sl') hasSlSolvent = true;
+    if (chem.role === 'solvent_aq') hasWater = true;
+    if (chem.role === 'emulsifier') hasEmulsifier = true;
+    if (chem.role === 'dispersant') hasDisp = true;
+    if (chem.role === 'thickener') hasThick = true;
+    if (chem.role === 'ai_op') hasOP = true;
+    if (chem.role === 'base_buf' || chem.ph > 9.5) hasAlkaline = true;
+    if (chem.role === 'ai_sc') hasSolidAI = true;
+
+    if (chem.aiLabel) {
+      aiMap[chem.aiLabel] = (aiMap[chem.aiLabel] || 0) + grams * (chem.aiFactor || 0.9);
+    }
+
+    const m = chem.color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (m && chem.role !== 'solvent_aq') {
+      const w = grams * (chem.role === 'dispersant' ? 4 : 1);
+      rSum += parseInt(m[1]) * w;
+      gSum += parseInt(m[2]) * w;
+      bSum += parseInt(m[3]) * w;
+      cW += w;
+    }
+  });
+
+  const ph = totalMass > 0 ? phSum / totalMass : 7.0;
+  const deltaT = totalMass > 0 ? heatKj / Math.max(0.15, (totalMass / 1000) * 3.8) : 0;
+  state.deltaT = deltaT;
+  state.liveTemp = Math.max(5, Math.min(95, Math.max(25, state.heaterTemp) + deltaT));
+
+  // Formulation Type Detection (EC / SC / SL / WG Premix)
+  let formType = 'LIQUID MIX';
+  if (hasOrgSolvent && hasEmulsifier) formType = 'EC (Emulsifiable Conc.)';
+  else if (hasSolidAI && (hasDisp || hasThick)) formType = 'SC (Suspension Conc.)';
+  else if (hasSlSolvent || (hasWater && !hasOrgSolvent && !hasSolidAI)) formType = 'SL (Soluble Liquid)';
+
+  // Compatibility Rules
+  let dispStatus = 'STABLE';
+  let dispColor = '#10b981';
+  if (hasOrgSolvent && hasWater && !hasEmulsifier) {
+    dispStatus = 'PHASE SPLIT'; dispColor = '#f43f5e';
+    notes.push('⚠️ Oil/Xylene + Water without Emulsifier (Cween 20/80) will phase-separate!');
+  } else if (hasOrgSolvent && hasWater && hasEmulsifier) {
+    dispStatus = 'MILKY O/W EMUL.'; dispColor = '#38bdf8';
+    notes.push('✅ Emulsifier present: forms spontaneous milky emulsion in water.');
+  }
+
+  if (hasOP && hasAlkaline) {
+    dispStatus = 'OP HYDROLYSIS!'; dispColor = '#f43f5e';
+    notes.push('⚠️ Organophosphate (Profenofos/Chlorpyrifos) degrades rapidly at alkaline pH!');
+  }
+
+  if (hasSolidAI && !hasDisp && !hasThick && state.rpm < 400) {
+    dispStatus = 'SETTLING'; dispColor = '#f59e0b';
+    notes.push('⚠️ Insoluble technical solid settling; add Dispersant / Xanthan Gum or raise RPM.');
+  } else if (hasSolidAI && (hasDisp || hasThick)) {
+    notes.push('✅ Dispersant/Thickener active for SC suspension stability.');
+  }
+
+  if (Math.abs(deltaT) > 2) {
+    notes.push(`🌡️ Thermal shift: ${deltaT >= 0 ? '+' : ''}${deltaT.toFixed(1)}°C (${heatKj >= 0 ? '+' : ''}${heatKj.toFixed(1)} kJ).`);
+  }
+
+  const sg = totalVol > 0 ? totalMass / totalVol : 1.0;
+  const visc = Math.round(1 + viscScore / Math.max(1, totalMass / 500));
+  const foamLabel = foamScore > 25 ? 'High Foam' : (foamScore > 12 ? 'Moderate' : 'Low / Controlled');
+
+  document.getElementById('formTypeBadge').textContent = formType;
+  document.getElementById('valPh').textContent = ph.toFixed(2);
+  document.getElementById('lblPhNote').textContent = ph < 6.0 ? 'Acidic' : (ph > 8.0 ? 'Alkaline' : 'Neutral');
+  document.getElementById('valTemp').textContent = state.liveTemp.toFixed(1) + '°C';
+  document.getElementById('lblHeatNote').textContent = `ΔT: ${deltaT >= 0 ? '+' : ''}${deltaT.toFixed(1)}°C`;
+  document.getElementById('valMass').textContent = `${Math.round(totalMass)} g`;
+  document.getElementById('valVol').textContent = `${Math.round(totalVol)} mL`;
+  document.getElementById('valDisp').textContent = dispStatus;
+  document.getElementById('valDisp').style.color = dispColor;
+  document.getElementById('valFoam').textContent = foamLabel;
+  document.getElementById('valSg').textContent = sg.toFixed(3);
+  document.getElementById('valVisc').textContent = `${visc} cP`;
+  document.getElementById('valClass').textContent = formType.split(' ')[0];
+
+  document.getElementById('compatLog').innerHTML = notes.length
+    ? notes.join('<br>')
+    : '✅ Formulation parameters within normal laboratory range.';
+
+  const aiEntries = Object.entries(aiMap);
+  document.getElementById('aiGrid').innerHTML = aiEntries.length
+    ? aiEntries.map(([lbl, g]) => {
+        const pct = totalMass > 0 ? ((g / totalMass) * 100).toFixed(2) : '0.00';
+        return `<div class="ai-cell"><span>${lbl}</span><strong>${pct}% w/w (${g.toFixed(1)}g)</strong></div>`;
+      }).join('')
+    : `<div class="ai-cell" style="grid-column:span 2;"><span>Active Ingredient (% w/w)</span><strong>0.00% (Add Technical AI)</strong></div>`;
+
+  state.liquid = {
+    vol: Math.min(1000, totalVol),
+    r: cW > 0 ? Math.round(rSum / cW) : 16,
+    g: cW > 0 ? Math.round(gSum / cW) : 185,
+    b: cW > 0 ? Math.round(bSum / cW) : 129,
+    alpha: cW > 0 ? 0.72 : 0.35,
+    isSplit: hasOrgSolvent && hasWater && !hasEmulsifier,
+    hasSolidAI,
+    formType, ph, sg, visc, totalMass, totalVol, aiMap
+  };
+}
+
+function normalizeFormula(str) {
+  const map = {'₀':'0','₁':'1','₂':'2','₃':'3','₄':'4','₅':'5','₆':'6','₇':'7','₈':'8','₉':'9','·':'.'};
+  return str.replace(/[₀₁₂₃₄₅₆₇₈₉·]/g, m => map[m] || m).toLowerCase().replace(/\s+/g, '');
+}
+
+function setSearchMode(m) {
+  state.searchMode = m;
+  document.getElementById('modeAll').classList.toggle('active', m === 'all');
+  document.getElementById('modeFormula').classList.toggle('active', m === 'formula');
+  renderChemList();
+}
+
+function quickSearch(term) {
+  document.getElementById('chemSearch').value = term;
+  renderChemList();
+}
+
+function renderCategories() {
+  const cats = ['All', 'Insecticides & Fungicides', 'Solvents', 'Surfactants & SC'];
+  document.getElementById('catStrip').innerHTML = cats.map(c =>
+    `<button class="cat-pill ${state.selectedCat === c ? 'active' : ''}" onclick="selectCat('${c}')">${c}</button>`
+  ).join('');
+}
+
+function selectCat(c) {
+  state.selectedCat = c;
+  renderCategories();
+  renderChemList();
+}
+
+function matchCategory(chem, cat) {
+  if (cat === 'All') return true;
+  if (cat === 'Insecticides & Fungicides') return chem.role.startsWith('ai_');
+  if (cat === 'Solvents') return chem.role.startsWith('solvent_');
+  if (cat === 'Surfactants & SC') return ['emulsifier','wetting','dispersant','thickener','antifoam','acid_buf','base_buf'].includes(chem.role);
+  return true;
+}
+
+function renderChemList() {
+  const raw = document.getElementById('chemSearch').value.trim();
+  const norm = normalizeFormula(raw);
+  const low = raw.toLowerCase();
+
+  const items = PEST_CHEMICALS.filter(c => {
+    if (!matchCategory(c, state.selectedCat)) return false;
+    if (!raw) return true;
+    const fNorm = normalizeFormula(c.formula);
+    if (state.searchMode === 'formula') return fNorm.includes(norm) || c.name.toLowerCase().includes(low);
+    return c.name.toLowerCase().includes(low) || c.hi.toLowerCase().includes(low) || fNorm.includes(norm) || c.code.toLowerCase().includes(low) || c.cas.toLowerCase().includes(low);
+  });
+
+  document.getElementById('chemList').innerHTML = items.map(c => `
+    <div class="chem-card">
+      <div class="chem-top">
+        <div><div class="chem-name">${c.name}</div><div class="chem-hindi">${c.hi}</div></div>
+        <span class="chem-formula">${c.formula}</span>
+      </div>
+      <div class="chem-meta">
+        <span>Code: <b>${c.code}</b></span><span>CAS: ${c.cas}</span><span>SG: ${c.sg}</span>
+      </div>
+      <div class="dose-row">
+        <button class="dose-btn" onclick="addChemical('${c.id}', 5)">+5g</button>
+        <button class="dose-btn" onclick="addChemical('${c.id}', 25)">+25g</button>
+        <button class="dose-btn" onclick="addChemical('${c.id}', 100)">+100g</button>
+        <button class="dose-btn" onclick="addChemical('${c.id}', 250)">+250g</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderBatchList() {
+  const box = document.getElementById('batchList');
+  if (!state.batch.length) {
+    box.innerHTML = `<div style="font-size:11px;color:#94a3b8;text-align:center;padding:8px;">No components added yet.</div>`;
+    return;
+  }
+  box.innerHTML = state.batch.map((b, i) => `
+    <div class="batch-item">
+      <span><b>${b.chem.formula}</b> • ${b.chem.name.split('(')[0].trim()}</span>
+      <span><strong>${b.grams}g</strong><button class="rm-btn" onclick="removeChemical(${i})">✕</button></span>
+    </div>
+  `).join('');
+}
+
+function updateControls() {
+  state.rpm = parseInt(document.getElementById('rpmSlider').value, 10);
+  state.heaterTemp = parseInt(document.getElementById('heatSlider').value, 10);
+  document.getElementById('rpmLabel').textContent = `${state.rpm} RPM`;
+  document.getElementById('heatLabel').textContent = `${state.heaterTemp}°C`;
+  recalculateFormulation();
+}
+
+function setVessel(v) {
+  state.vessel = v;
+  document.querySelectorAll('[data-vessel]').forEach(b => b.classList.toggle('form-active', b.dataset.vessel === v));
+}
+
+function focusAngle(deg, label) {
+  state.yaw = deg;
+  state.autoSpin = false;
+  document.getElementById('spinBtn').classList.remove('active');
+  document.getElementById('stationSubtitle').textContent = `Station: ${label} • Drag 360° or Select Vessel`;
+}
+
+function toggleSpin() {
+  state.autoSpin = !state.autoSpin;
+  document.getElementById('spinBtn').classList.toggle('active', state.autoSpin);
+}
+
+function toggleDrawer() {
+  document.getElementById('chemDrawer').classList.toggle('collapsed');
+}
+
+const PEST_RECIPES = {
+  prof_cyp_ec: [
+    { id:'profenofos_tc', g:400 },
+    { id:'cypermethrin_tc', g:40 },
+    { id:'cween_20_p', g:55 },
+    { id:'criton_x100_p', g:25 },
+    { id:'xylene_mix', g:480 }
+  ],
+  chlor_cyp_ec: [
+    { id:'chlorpyrifos_tc', g:500 },
+    { id:'cypermethrin_tc', g:50 },
+    { id:'cween_80_p', g:60 },
+    { id:'xylene_mix', g:390 }
+  ],
+  imid_sl: [
+    { id:'imidacloprid_tc', g:185 },
+    { id:'dmf_solv', g:320 },
+    { id:'criton_x100_p', g:30 },
+    { id:'dm_water_pest', g:465 }
+  ],
+  carb_sc: [
+    { id:'carbendazim_tc', g:520 },
+    { id:'na_ligno_p', g:30 },
+    { id:'xanthan_p', g:4 },
+    { id:'meg_pest', g:50 },
+    { id:'silicon_defoam', g:2 },
+    { id:'dm_water_pest', g:394 }
+  ],
+  manc_wg: [
+    { id:'mancozeb_tc', g:780 },
+    { id:'na_ligno_p', g:60 },
+    { id:'sls_p', g:40 },
+    { id:'bentonite_p', g:120 }
+  ]
+};
+
+function loadRecipe(key) {
+  if (!key || !PEST_RECIPES[key]) return;
+  resetLab();
+  PEST_RECIPES[key].forEach(step => addChemical(step.id, step.g));
+  focusAngle(0, 'Emulsion & Suspension Vessel (0°)');
+  document.getElementById('recipeSelect').value = '';
+}
+
+function openReport() {
+  const L = state.liquid || { totalMass:0, totalVol:0, ph:7, sg:1, visc:1, formType:'EMPTY', aiMap:{} };
+  document.getElementById('repTimestamp').textContent = `Generated: ${new Date().toLocaleString()} • Type: ${L.formType} • Mixer: ${state.rpm} RPM`;
+  const rows = state.batch.map(b => {
+    const pct = L.totalMass > 0 ? ((b.grams / L.totalMass) * 100).toFixed(2) : '0.00';
+    return `<tr><td><b>${b.chem.code}</b></td><td>${b.chem.name}</td><td><b>${b.chem.formula}</b></td><td>${b.chem.cas}</td><td>${b.grams.toFixed(1)} g</td><td>${pct}%</td></tr>`;
+  }).join('') || `<tr><td colspan="6" style="text-align:center;">No components added.</td></tr>`;
+
+  document.getElementById('reportBody').innerHTML = `
+    <p><b>Formulation Type:</b> ${L.formType} | <b>Total Batch:</b> ${L.totalMass.toFixed(1)} g (${L.totalVol.toFixed(1)} mL) | <b>pH:</b> ${L.ph.toFixed(2)} | <b>Temp:</b> ${state.liveTemp.toFixed(1)}°C</p>
+    <table class="rep-table">
+      <thead><tr><th>Code</th><th>Component</th><th>Formula</th><th>CAS</th><th>Weight</th><th>% w/w</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div style="background:#1e293b;padding:8px;border-radius:8px;line-height:1.45;">${document.getElementById('compatLog').innerHTML}</div>
+  `;
+  document.getElementById('reportModal').classList.add('open');
+}
+
+function closeReport() { document.getElementById('reportModal').classList.remove('open'); }
+
+const canvas = document.getElementById('pestCanvas');
+const ctx = canvas.getContext('2d');
+
+function rr(ctx, x, y, w, h, r) {
+  if (typeof r === 'number') r = [r, r, r, r];
+  const [tl, tr, br, bl] = r;
+  ctx.moveTo(x + tl, y);
+  ctx.lineTo(x + w - tr, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + tr);
+  ctx.lineTo(x + w, y + h - br);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - br, y + h);
+  ctx.lineTo(x + bl, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - bl);
+  ctx.lineTo(x, y + tl);
+  ctx.quadraticCurveTo(x, y, x + tl, y);
+}
+
+function resizeCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(320, rect.width) * dpr;
+  canvas.height = Math.max(480, rect.height) * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeCanvas);
+
+let isDragging = false, startX = 0, startYaw = 0;
+canvas.addEventListener('pointerdown', e => {
+  isDragging = true; startX = e.clientX; startYaw = state.yaw;
+  state.autoSpin = false; document.getElementById('spinBtn').classList.remove('active');
+});
+window.addEventListener('pointermove', e => {
+  if (!isDragging) return;
+  state.yaw = ((startYaw - (e.clientX - startX) * 0.22 + 540) % 360) - 180;
+});
+window.addEventListener('pointerup', () => { isDragging = false; });
+
+function angleToX(targetDeg, width) {
+  let diff = ((targetDeg - state.yaw + 540) % 360) - 180;
+  return (width / 2) + (diff / 95) * width;
+}
+
+function drawScene() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = canvas.width / dpr;
+  const H = canvas.height / dpr;
+  if (state.autoSpin) state.yaw = ((state.yaw + 0.22 + 540) % 360) - 180;
+
+  ctx.clearRect(0, 0, W, H);
+  const grad = ctx.createLinearGradient(0, 0, 0, H * 0.72);
+  grad.addColorStop(0, '#071122'); grad.addColorStop(1, '#102542');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H * 0.72);
+
+  const benchY = H * 0.72;
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(0, benchY, W, H - benchY);
+  ctx.strokeStyle = 'rgba(16,185,129,0.4)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, benchY); ctx.lineTo(W, benchY); ctx.stroke();
+
+  drawMixerBench(W, benchY);
+  requestAnimationFrame(drawScene);
+}
+
+function drawMixerBench(W, benchY) {
+  const cx = angleToX(0, W);
+  if (cx < -280 || cx > W + 280) return;
+
+  const L = state.liquid || { vol:0, r:16, g:185, b:129, alpha:0.35, isSplit:false, formType:'READY' };
+  const fillFrac = Math.min(0.92, L.vol / 1000);
+
+  // Stirrer / Homogenizer Base
+  const px = cx - 110, py = benchY - 12;
+  ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
+  ctx.beginPath(); rr(ctx, px, py, 220, 44, 8); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#020617'; ctx.fillRect(px + 14, py + 10, 192, 24);
+  ctx.fillStyle = '#6ee7b7'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center';
+  ctx.fillText(`${state.rpm} RPM | ${state.liveTemp.toFixed(1)}°C | ${L.formType.split(' ')[0]}`, cx, py + 26);
+
+  const vBottom = py - 6, vHeight = 210, vTop = vBottom - vHeight;
+  ctx.save();
+  ctx.beginPath();
+  if (state.vessel === 'flask') {
+    ctx.moveTo(cx - 26, vTop); ctx.lineTo(cx + 26, vTop); ctx.lineTo(cx + 26, vTop + 44);
+    ctx.lineTo(cx + 84, vBottom - 8); ctx.lineTo(cx - 84, vBottom - 8); ctx.lineTo(cx - 26, vTop + 44);
+    ctx.closePath();
+  } else if (state.vessel === 'reactor') {
+    rr(ctx, cx - 76, vTop, 152, vHeight, 24);
+  } else {
+    rr(ctx, cx - 70, vTop, 140, vHeight, [2, 2, 12, 12]);
+  }
+  ctx.fillStyle = 'rgba(186, 230, 253, 0.1)';
+  ctx.fill();
+
+  ctx.save();
+  ctx.clip();
+  if (fillFrac > 0.01) {
+    const liqH = vHeight * fillFrac;
+    const liqTop = vBottom - liqH;
+    const vortex = (state.rpm / 1500) * 16;
+
+    if (L.isSplit) {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.fillRect(cx - 90, liqTop + liqH * 0.5, 180, liqH * 0.5 + 6);
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.72)';
+      ctx.fillRect(cx - 90, liqTop, 180, liqH * 0.5);
+    } else {
+      ctx.fillStyle = `rgba(${L.r}, ${L.g}, ${L.b}, ${L.alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(cx - 95, liqTop);
+      ctx.quadraticCurveTo(cx, liqTop + vortex * 2, cx + 95, liqTop);
+      ctx.lineTo(cx + 95, vBottom + 5); ctx.lineTo(cx - 95, vBottom + 5);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  state.stirAngle += (state.rpm / 1500) * 0.45;
+  const barW = Math.max(5, Math.abs(Math.cos(state.stirAngle)) * 22);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); rr(ctx, cx - barW, vBottom - 10, barW * 2, 6, 3); ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3; ctx.stroke();
+
+  if (state.pourAnim && state.pourAnim.timer > 0) {
+    state.pourAnim.timer--;
+    ctx.strokeStyle = state.pourAnim.color; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(cx + 30, vTop - 50); ctx.lineTo(cx + 4, vBottom - Math.max(10, vHeight * fillFrac)); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`+${state.pourAnim.grams}g ${state.pourAnim.formula}`, cx + 42, vTop - 58);
+  }
+  ctx.restore();
+}
+
+
+const ALL_FORMULATIONS_LIBRARY = {
+  "prof_40_cyp_4_ec": {
+    "name": "Profenofos 40% + Cypermethrin 4% EC",
+    "code": "FORM-EC-01",
+    "grade": "EC (Emulsifiable Concentrate)",
+    "steps": [
+      {
+        "id": "profenofos_tc",
+        "g": 435
+      },
+      {
+        "id": "cypermethrin_tc",
+        "g": 44
+      },
+      {
+        "id": "cween_20_p",
+        "g": 55
+      },
+      {
+        "id": "criton_x100_p",
+        "g": 25
+      },
+      {
+        "id": "xylene_mix",
+        "g": 441
+      }
+    ]
+  },
+  "chlor_50_cyp_5_ec": {
+    "name": "Chlorpyrifos 50% + Cypermethrin 5% EC",
+    "code": "FORM-EC-02",
+    "grade": "EC (Emulsifiable Concentrate)",
+    "steps": [
+      {
+        "id": "chlorpyrifos_tc",
+        "g": 532
+      },
+      {
+        "id": "cypermethrin_tc",
+        "g": 55
+      },
+      {
+        "id": "cween_80_p",
+        "g": 60
+      },
+      {
+        "id": "xylene_mix",
+        "g": 353
+      }
+    ]
+  },
+  "chlor_20_ec": {
+    "name": "Chlorpyrifos 20% EC",
+    "code": "FORM-EC-03",
+    "grade": "EC (Emulsifiable Concentrate)",
+    "steps": [
+      {
+        "id": "chlorpyrifos_tc",
+        "g": 213
+      },
+      {
+        "id": "cween_20_p",
+        "g": 50
+      },
+      {
+        "id": "toluene_solv",
+        "g": 737
+      }
+    ]
+  },
+  "prof_50_ec": {
+    "name": "Profenofos 50% EC",
+    "code": "FORM-EC-04",
+    "grade": "EC (Emulsifiable Concentrate)",
+    "steps": [
+      {
+        "id": "profenofos_tc",
+        "g": 543
+      },
+      {
+        "id": "cween_80_p",
+        "g": 55
+      },
+      {
+        "id": "xylene_mix",
+        "g": 402
+      }
+    ]
+  },
+  "cyp_25_ec": {
+    "name": "Cypermethrin 25% EC",
+    "code": "FORM-EC-05",
+    "grade": "EC (Emulsifiable Concentrate)",
+    "steps": [
+      {
+        "id": "cypermethrin_tc",
+        "g": 275
+      },
+      {
+        "id": "cween_20_p",
+        "g": 50
+      },
+      {
+        "id": "xylene_mix",
+        "g": 675
+      }
+    ]
+  },
+  "imid_178_sl": {
+    "name": "Imidacloprid 17.8% SL",
+    "code": "FORM-SL-01",
+    "grade": "SL (Soluble Concentrate)",
+    "steps": [
+      {
+        "id": "imidacloprid_tc",
+        "g": 185
+      },
+      {
+        "id": "dmf_solv",
+        "g": 310
+      },
+      {
+        "id": "criton_x100_p",
+        "g": 25
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 480
+      }
+    ]
+  },
+  "carb_50_sc": {
+    "name": "Carbendazim 50% SC",
+    "code": "FORM-SC-01",
+    "grade": "SC (Suspension Concentrate)",
+    "steps": [
+      {
+        "id": "carbendazim_tc",
+        "g": 526
+      },
+      {
+        "id": "na_ligno_p",
+        "g": 30
+      },
+      {
+        "id": "xanthan_p",
+        "g": 4
+      },
+      {
+        "id": "meg_pest",
+        "g": 50
+      },
+      {
+        "id": "silicone_defoam",
+        "g": 2
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 388
+      }
+    ]
+  },
+  "manc_75_wg": {
+    "name": "Mancozeb 75% WG Premix",
+    "code": "FORM-WG-01",
+    "grade": "WG (Water Dispersible Granule)",
+    "steps": [
+      {
+        "id": "mancozeb_tc",
+        "g": 852
+      },
+      {
+        "id": "na_ligno_p",
+        "g": 60
+      },
+      {
+        "id": "sls_p",
+        "g": 35
+      },
+      {
+        "id": "bentonite_p",
+        "g": 53
+      }
+    ]
+  },
+  "coc_50_wp_sc": {
+    "name": "Copper Oxychloride 50% SC",
+    "code": "FORM-SC-02",
+    "grade": "SC (Suspension Concentrate)",
+    "steps": [
+      {
+        "id": "copper_oxycl_ag",
+        "g": 860
+      },
+      {
+        "id": "na_ligno_p",
+        "g": 25
+      },
+      {
+        "id": "xanthan_p",
+        "g": 3
+      },
+      {
+        "id": "meg_pest",
+        "g": 40
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 72
+      }
+    ]
+  },
+  "imid_cyp_mix": {
+    "name": "Imidacloprid + Cypermethrin Combo",
+    "code": "FORM-CB-01",
+    "grade": "Mixed Active Tank/Lab Batch",
+    "steps": [
+      {
+        "id": "imidacloprid_tc",
+        "g": 180
+      },
+      {
+        "id": "cypermethrin_tc",
+        "g": 120
+      },
+      {
+        "id": "nmp_solv",
+        "g": 250
+      },
+      {
+        "id": "cween_20_p",
+        "g": 50
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 400
+      }
+    ]
+  },
+  "prof_alkali_test": {
+    "name": "Alkaline Hydrolysis Stress Test (OP + KOH)",
+    "code": "QC-STRESS-01",
+    "grade": "Compatibility Stress Test",
+    "steps": [
+      {
+        "id": "profenofos_tc",
+        "g": 250
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 650
+      },
+      {
+        "id": "koh_buf",
+        "g": 100
+      }
+    ]
+  },
+  "oil_water_split_test": {
+    "name": "Unemulsified Oil-Water Phase Split Test",
+    "code": "QC-STRESS-02",
+    "grade": "Phase Separation Test",
+    "steps": [
+      {
+        "id": "chlorpyrifos_tc",
+        "g": 250
+      },
+      {
+        "id": "xylene_mix",
+        "g": 250
+      },
+      {
+        "id": "dm_water_pest",
+        "g": 500
+      }
+    ]
+  }
+};
+
+(function registerAllFormulations() {
+  const selectEl = document.getElementById('recipeSelect');
+  if (selectEl) {
+    Object.entries(ALL_FORMULATIONS_LIBRARY).forEach(([key, cfg]) => {
+      if (typeof PEST_RECIPES !== 'undefined') {
+        PEST_RECIPES[key] = cfg.steps;
+      }
+      const exists = Array.from(selectEl.options).some(opt => opt.value === key);
+      if (!exists) {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = `[${cfg.code}] ${cfg.name} — ${cfg.grade}`;
+        selectEl.appendChild(opt);
+      }
+    });
+  }
+})();
+
+resizeCanvas();
+renderCategories();
+renderChemList();
+renderBatchList();
+recalculateFormulation();
+requestAnimationFrame(drawScene);
+</script>
+</body>
+</html>
