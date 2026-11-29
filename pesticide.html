@@ -713,19 +713,85 @@ function loadRecipe(key) {
 }
 
 function openReport() {
-  const L = state.liquid || { totalMass:0, totalVol:0, ph:7, sg:1, visc:1, formType:'EMPTY', aiMap:{} };
-  document.getElementById('repTimestamp').textContent = `Generated: ${new Date().toLocaleString()} • Type: ${L.formType} • Mixer: ${state.rpm} RPM`;
+  const L = state.liquid || { totalMass:0, totalVol:0, ph:7, sg:1, visc:1, formType:'EMPTY', aiMap:{}, isSplit:false, hasSolidAI:false };
+  const batchNo = 'AGRO-QC-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.floor(100 + Math.random()*900);
+  document.getElementById('repTimestamp').textContent = `Batch No: ${batchNo} • Date: ${new Date().toLocaleString()} • Type: ${L.formType} • Mixer: ${state.rpm} RPM`;
+
+  const ids = state.batch.map(b => b.chem.id);
+  let visualColor = 'Clear Pale Straw / Amber Liquid';
+  if (ids.includes('carbendazim_tc')) visualColor = 'Off-White / Cream Flowable Liquid';
+  else if (ids.includes('mancozeb_tc')) visualColor = 'Yellowish-Grey / Ochre Powder-Slurry';
+  else if (ids.includes('copper_oxycl_ag')) visualColor = 'Bluish-Green Suspension';
+  else if (ids.includes('profenofos_tc') || ids.includes('chlorpyrifos_tc')) visualColor = 'Clear Golden-Amber Homogeneous Liquid';
+  else if (ids.includes('imidacloprid_tc')) visualColor = 'Clear Colorless to Pale Yellow Liquid';
+
+  let physicalState = 'Homogeneous Clear Liquid (EC / SL)';
+  let emulsionBehavior = 'Spontaneous Milky O/W Emulsion in Hard/Soft Water (CIPAC MT 36)';
+  let odor = 'Characteristic Aromatic / Solvent Odor';
+  if (L.isSplit) {
+    physicalState = 'Two-Phase Separated Liquid (Unstable)';
+    emulsionBehavior = 'FAIL — Immediate Oil Creaming / Phase Separation';
+  } else if (L.formType.startsWith('SC')) {
+    physicalState = 'Pourable Aqueous Suspension Concentrate (SC)';
+    emulsionBehavior = 'Suspensibility > 85% (CIPAC MT 184), Wet Sieve < 0.5%';
+    odor = 'Mild Surfactant / Aqueous Odor';
+  } else if (L.formType.startsWith('WG')) {
+    physicalState = 'Dispersible Granule / Powder Premix (WG)';
+    emulsionBehavior = 'Rapid Disintegration & Dispersion in Water (CIPAC MT 174)';
+  }
+
+  const flashPoint = ids.includes('xylene_mix') || ids.includes('toluene_solv') ? '27–32 °C (Flammable Aromatic Solvent)' : '> 95 °C (Non-Flammable / Aqueous Base)';
+  const coldStability = ids.includes('meg_pest') ? 'Stable at 0°C for 7 days (No Crystal Growth)' : 'Standard Ambient Storage (10°C – 40°C)';
+  const foamVal = document.getElementById('valFoam').textContent;
+  const dispVal = document.getElementById('valDisp').textContent;
+
   const rows = state.batch.map(b => {
     const pct = L.totalMass > 0 ? ((b.grams / L.totalMass) * 100).toFixed(2) : '0.00';
     return `<tr><td><b>${b.chem.code}</b></td><td>${b.chem.name}</td><td><b>${b.chem.formula}</b></td><td>${b.chem.cas}</td><td>${b.grams.toFixed(1)} g</td><td>${pct}%</td></tr>`;
   }).join('') || `<tr><td colspan="6" style="text-align:center;">No components added.</td></tr>`;
 
+  const aiBadges = Object.entries(L.aiMap || {}).map(([k, v]) => {
+    const pct = L.totalMass > 0 ? ((v / L.totalMass) * 100).toFixed(2) : '0.00';
+    return `<span style="display:inline-block;background:#1e293b;border:1px solid #10b981;padding:4px 8px;border-radius:6px;margin:3px;"><b>${k}:</b> ${pct}% w/w (${v.toFixed(2)} g)</span>`;
+  }).join('') || '<span style="color:#94a3b8;">No active technical ingredient dosed yet.</span>';
+
   document.getElementById('reportBody').innerHTML = `
-    <p><b>Formulation Type:</b> ${L.formType} | <b>Total Batch:</b> ${L.totalMass.toFixed(1)} g (${L.totalVol.toFixed(1)} mL) | <b>pH:</b> ${L.ph.toFixed(2)} | <b>Temp:</b> ${state.liveTemp.toFixed(1)}°C</p>
+    <h3 style="color:#10b981;margin:4px 0 6px;">1. Appearance &amp; Organoleptic Properties</h3>
     <table class="rep-table">
-      <thead><tr><th>Code</th><th>Component</th><th>Formula</th><th>CAS</th><th>Weight</th><th>% w/w</th></tr></thead>
+      <tbody>
+        <tr><th style="width:28%;">Formulation Type</th><td><b>${L.formType}</b></td><th style="width:24%;">Visual Color</th><td>${visualColor}</td></tr>
+        <tr><th>Physical State</th><td>${physicalState}</td><th>Odor</th><td>${odor}</td></tr>
+        <tr><th>Dispersion / Emulsion</th><td>${dispVal}</td><th>Persistent Foam (MT 47)</th><td>${foamVal}</td></tr>
+      </tbody>
+    </table>
+
+    <h3 style="color:#38bdf8;margin:8px 0 6px;">2. Physical Properties</h3>
+    <table class="rep-table">
+      <tbody>
+        <tr><th style="width:28%;">Total Batch Weight / Vol</th><td>${L.totalMass.toFixed(1)} g / ${L.totalVol.toFixed(1)} mL</td><th style="width:24%;">Specific Gravity / Density</th><td>${L.sg.toFixed(3)} g/mL (${(L.sg*1000).toFixed(1)} g/L)</td></tr>
+        <tr><th>Brookfield Viscosity</th><td>${L.visc} cP (mPa·s)</td><th>Flash Point (Abel)</th><td>${flashPoint}</td></tr>
+        <tr><th>Emulsion / Suspensibility</th><td>${emulsionBehavior}</td><th>Low-Temp Stability</th><td>${coldStability}</td></tr>
+      </tbody>
+    </table>
+
+    <h3 style="color:#fbbf24;margin:8px 0 6px;">3. Chemical &amp; Stability Properties</h3>
+    <table class="rep-table">
+      <tbody>
+        <tr><th style="width:28%;">pH (5% Aqueous Dilution)</th><td><b>${L.ph.toFixed(2)}</b> (${L.ph < 6 ? 'Mildly Acidic - Hydrolysis Safe' : (L.ph > 8 ? 'Alkaline - Risk for OP Esters' : 'Neutral')})</td><th style="width:24%;">Batch Temperature</th><td>${state.liveTemp.toFixed(1)} °C (ΔT: ${state.deltaT >= 0 ? '+' : ''}${state.deltaT.toFixed(1)} °C)</td></tr>
+        <tr><th>Alkalinity / Acidity</th><td>${L.ph < 7 ? 'Free Acidity < 0.3% (as H₂SO₄)' : 'Free Alkalinity < 0.2% (as NaOH)'}</td><th>Accelerated Storage</th><td>54 ± 2°C for 14 days (FAO/WHO Spec)</td></tr>
+      </tbody>
+    </table>
+
+    <h3 style="color:#10b981;margin:8px 0 4px;">4. Active Ingredient (a.i.) Content (% w/w)</h3>
+    <div style="margin-bottom:8px;">${aiBadges}</div>
+
+    <h3 style="color:#38bdf8;margin:8px 0 4px;">5. Formulation Recipe &amp; Bill of Materials</h3>
+    <table class="rep-table">
+      <thead><tr><th>Code</th><th>Component</th><th>Formula</th><th>CAS No.</th><th>Weight</th><th>% w/w</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
+
+    <h3 style="color:#fbbf24;margin:8px 0 4px;">6. Compatibility &amp; QC Notes</h3>
     <div style="background:#1e293b;padding:8px;border-radius:8px;line-height:1.45;">${document.getElementById('compatLog').innerHTML}</div>
   `;
   document.getElementById('reportModal').classList.add('open');

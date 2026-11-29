@@ -810,8 +810,47 @@ function loadRecipe(key) {
 }
 
 function openReport() {
-  const L = state.liquid || { totalMass:0, totalVol:0, ph:7, sg:1, ec:0, visc:1, stability:'EMPTY', nutGrams:{} };
-  document.getElementById('repTimestamp').textContent = `Generated: ${new Date().toLocaleString()} • Vessel: ${state.glassware.toUpperCase()} • Stirrer: ${state.rpm} RPM`;
+  const L = state.liquid || { totalMass:0, totalVol:0, ph:7, sg:1, ec:0, visc:1, stability:'EMPTY', nutGrams:{}, r:56, g:189, b:248, hasPrecip:false, insolubleMass:0, effervescence:false };
+  const batchNo = 'CDH-FERT-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.floor(100 + Math.random()*900);
+  document.getElementById('repTimestamp').textContent = `Batch No: ${batchNo} • Date: ${new Date().toLocaleString()} • Vessel: ${state.glassware.toUpperCase()} • Stirrer: ${state.rpm} RPM`;
+
+  // Derive Appearance & Sensory Properties
+  let visualColor = 'Colorless / Water-White';
+  const ids = state.batch.map(b => b.chem.id);
+  if (ids.includes('pot_humate') || ids.includes('na_ligno')) visualColor = 'Dark Brown / Blackish-Amber';
+  else if (ids.includes('cuso4_5h2o') || ids.includes('cu_edta')) visualColor = 'Clear Sky Blue / Turquoise';
+  else if (ids.includes('feso4_7h2o')) visualColor = 'Pale Sea-Green';
+  else if (ids.includes('fe_edta') || ids.includes('fe_citrate')) visualColor = 'Amber / Reddish-Brown';
+  else if (ids.includes('mnco3') || ids.includes('mnso4_1h2o') || ids.includes('mn_edta')) visualColor = 'Pale Pink / Rose Tint';
+  else if (ids.includes('sulphur_w')) visualColor = 'Creamy Yellow';
+  else if (ids.includes('zno') || ids.includes('caco3') || ids.includes('cao')) visualColor = 'Milky Off-White';
+
+  let physicalForm = 'Homogeneous Clear Liquid Solution';
+  let clarity = 'Transparent / Free from Suspended Matter';
+  let odor = 'Characteristic Mild Chemical / Odorless';
+  let sediment = 'Nil (0.0% v/v)';
+  if (L.hasPrecip) {
+    physicalForm = 'Turbid Liquid with Crystalline Precipitate';
+    clarity = 'Opaque / Phase-Separated (Incompatibility)';
+    sediment = 'Heavy Settling Precipitate (>5% v/v)';
+  } else if (L.insolubleMass > 0) {
+    physicalForm = 'Flowable Suspension Concentrate (SC)';
+    clarity = 'Opaque / Uniformly Dispersed Micronized Slurry';
+    sediment = L.visc > 350 ? 'Trace (<0.5% v/v, Stable)' : 'Moderate Settling (Needs Thickener)';
+  }
+  if (ids.includes('ammonia_25') || ids.includes('dap') || ids.includes('map')) odor = 'Faint Ammoniacal Odor';
+  else if (ids.includes('kts') || ids.includes('na2s2o3')) odor = 'Slight Sulfurous / Thiosulfate Odor';
+  else if (ids.includes('acetic_acid')) odor = 'Pungent Acetic Odor';
+
+  // Physical & Chemical Derived Properties
+  const totalSolidsPct = L.totalMass > 0 ? (((L.totalMass - (state.batch.find(b=>b.chem.id==='dm_water')?.grams || 0)) / L.totalMass) * 100).toFixed(2) : '0.00';
+  const tdsPpm = Math.round(L.ec * 640);
+  const weightPerLitre = (L.sg * 1000).toFixed(1);
+  const refractiveBrix = Math.min(85, (parseFloat(totalSolidsPct) * 0.88)).toFixed(1);
+  const boilingPt = (100 + (L.ec * 0.045)).toFixed(1);
+  const freezingPt = (0 - (L.ec * 0.065) - (ids.includes('meg') ? 8.5 : 0)).toFixed(1);
+  const ionicCharacter = L.ph < 6.2 ? 'Acidic Electrolyte' : (L.ph > 7.8 ? 'Alkaline Electrolyte' : 'Neutral Salt Solution');
+  const corrosiveness = L.ph < 3.5 || L.ph > 11.5 ? 'Corrosive to Mild Steel (Use SS-316 / HDPE)' : 'Non-Corrosive to HDPE / SS-304';
 
   const rows = state.batch.map(b => {
     const pct = L.totalMass > 0 ? ((b.grams / L.totalMass) * 100).toFixed(2) : '0.00';
@@ -821,23 +860,47 @@ function openReport() {
   const nutRows = Object.entries(L.nutGrams || {}).filter(([,v]) => v > 0.01).map(([k, v]) => {
     const pct = L.totalMass > 0 ? ((v / L.totalMass) * 100).toFixed(2) : '0.00';
     return `<span style="display:inline-block;background:#1e293b;border:1px solid #10b981;padding:4px 8px;border-radius:6px;margin:3px;"><b>${k}:</b> ${pct}% w/w (${v.toFixed(2)}g)</span>`;
-  }).join('') || 'None';
+  }).join('') || '<span style="color:#94a3b8;">No active NPK/Micronutrient elements in current batch.</span>';
 
   document.getElementById('reportBody').innerHTML = `
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;">
-      <div style="background:#1e293b;padding:8px;border-radius:8px;"><b>Total Batch:</b><br>${L.totalMass.toFixed(1)} g / ${L.totalVol.toFixed(1)} mL</div>
-      <div style="background:#1e293b;padding:8px;border-radius:8px;"><b>Live Temp &amp; ΔT:</b><br>${state.liveTemp.toFixed(1)}°C (${state.deltaT >= 0 ? '+' : ''}${state.deltaT.toFixed(1)}°C)</div>
-      <div style="background:#1e293b;padding:8px;border-radius:8px;"><b>pH / EC / SG:</b><br>${L.ph.toFixed(2)} / ${L.ec.toFixed(1)} mS / ${L.sg.toFixed(3)}</div>
-      <div style="background:#1e293b;padding:8px;border-radius:8px;"><b>Phase Stability:</b><br>${L.stability} (${L.visc} cP)</div>
-    </div>
-    <h3 style="color:#38bdf8;margin:6px 0;">1. Guaranteed Nutrient Assay (% w/w)</h3>
-    <div style="margin-bottom:10px;">${nutRows}</div>
-    <h3 style="color:#38bdf8;margin:6px 0;">2. CDH Bill of Materials (BOM)</h3>
+    <h3 style="color:#38bdf8;margin:4px 0 6px;">1. Appearance &amp; Organoleptic Properties</h3>
+    <table class="rep-table">
+      <tbody>
+        <tr><th style="width:28%;">Physical State &amp; Form</th><td>${physicalForm}</td><th style="width:24%;">Visual Color</th><td>${visualColor}</td></tr>
+        <tr><th>Clarity / Turbidity</th><td>${clarity}</td><th>Odor / Smell</th><td>${odor}</td></tr>
+        <tr><th>Phase Homogeneity</th><td>${L.stability}</td><th>Sediment / Residue</th><td>${sediment}</td></tr>
+      </tbody>
+    </table>
+
+    <h3 style="color:#10b981;margin:8px 0 6px;">2. Physical Properties</h3>
+    <table class="rep-table">
+      <tbody>
+        <tr><th style="width:28%;">Total Batch Mass / Vol</th><td>${L.totalMass.toFixed(1)} g / ${L.totalVol.toFixed(1)} mL</td><th style="width:24%;">Specific Gravity (25°C)</th><td>${L.sg.toFixed(3)} g/cm³ (${weightPerLitre} g/L)</td></tr>
+        <tr><th>Dynamic Viscosity</th><td>${L.visc} cP (mPa·s)</td><th>Refractive Index / Brix</th><td>~${refractiveBrix} °Bx</td></tr>
+        <tr><th>Approx. Boiling Point</th><td>${boilingPt} °C</td><th>Approx. Freezing Point</th><td>${freezingPt} °C</td></tr>
+        <tr><th>Total Dissolved / Solids</th><td>${totalSolidsPct}% w/w</td><th>Water Miscibility</th><td>100% Miscible / Dispersible</td></tr>
+      </tbody>
+    </table>
+
+    <h3 style="color:#fbbf24;margin:8px 0 6px;">3. Chemical &amp; Thermodynamic Properties</h3>
+    <table class="rep-table">
+      <tbody>
+        <tr><th style="width:28%;">pH (Neat / 1% Soln)</th><td><b>${L.ph.toFixed(2)}</b> (${ionicCharacter})</td><th style="width:24%;">Electrical Conductivity</th><td>${L.ec.toFixed(2)} mS/cm (TDS ~${tdsPpm} ppm)</td></tr>
+        <tr><th>Reaction Temperature</th><td>${state.liveTemp.toFixed(1)} °C (Init: ${Math.max(state.ambientTemp, state.heaterTemp).toFixed(0)}°C)</td><th>Thermal Shift (ΔT / Q)</th><td><b>${state.deltaT >= 0 ? '+' : ''}${state.deltaT.toFixed(1)} °C</b> (${state.heatKj >= 0 ? '+' : ''}${state.heatKj.toFixed(1)} kJ)</td></tr>
+        <tr><th>NPK Grade Assay</th><td><b>${document.getElementById('npkGradeBadge').textContent}</b></td><th>Material Compatibility</th><td>${corrosiveness}</td></tr>
+      </tbody>
+    </table>
+
+    <h3 style="color:#38bdf8;margin:8px 0 4px;">4. Guaranteed Nutrient Assay (% w/w)</h3>
+    <div style="margin-bottom:8px;">${nutRows}</div>
+
+    <h3 style="color:#38bdf8;margin:8px 0 4px;">5. CDH Bill of Materials (BOM)</h3>
     <table class="rep-table">
       <thead><tr><th>CDH Code</th><th>Chemical Name</th><th>Formula</th><th>CAS No.</th><th>Weight (g)</th><th>% w/w</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    <h3 style="color:#fbbf24;margin:6px 0;">3. Reaction &amp; Thermodynamic Notes</h3>
+
+    <h3 style="color:#fbbf24;margin:8px 0 4px;">6. Reaction &amp; QC Observations</h3>
     <div style="background:#1e293b;padding:8px;border-radius:8px;line-height:1.45;">${document.getElementById('rxnLog').innerHTML}</div>
   `;
   document.getElementById('reportModal').classList.add('open');
