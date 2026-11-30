@@ -316,7 +316,7 @@
 
     <div class="ctrl-group">
       <span>🔥 Jacket Temp:</span>
-      <input type="range" id="heatSlider" min="20" max="85" step="1" value="25" oninput="updateControls()">
+      <input type="range" id="heatSlider" min="10" max="160" step="1" value="25" oninput="updateControls()">
       <span id="heatLabel" style="color:var(--amber);min-width:44px;">25°C</span>
     </div>
 
@@ -478,7 +478,7 @@ function recalculateFormulation() {
   const ph = totalMass > 0 ? phSum / totalMass : 7.0;
   const deltaT = totalMass > 0 ? heatKj / Math.max(0.15, (totalMass / 1000) * 3.8) : 0;
   state.deltaT = deltaT;
-  state.liveTemp = Math.max(5, Math.min(95, Math.max(25, state.heaterTemp) + deltaT));
+  state.liveTemp = Math.max(0, Math.min(180, Math.max(25, state.heaterTemp) + deltaT));
 
   // Formulation Type Detection (EC / SC / SL / WG Premix)
   let formType = 'LIQUID MIX';

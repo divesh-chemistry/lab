@@ -229,6 +229,10 @@
     </div>
 
     <div class="nav-pills">
+      <button class="pill-btn" style="border-color:#f59e0b;color:#fde68a;" onclick="triggerFireTest('matchbox')" title="Ignite Matchbox / Splint Test on Vessel">🔥 Matchbox Test</button>
+      <button class="pill-btn" style="border-color:#38bdf8;color:#7dd3fc;" onclick="doseGasBag('pt_1_h', 15)" title="Inject H2 Gas Bag into Vessel">🎈 H₂ Gas Bag</button>
+      <button class="pill-btn" style="border-color:#f43f5e;color:#fda4af;" onclick="doseGasBag('gas_c2h2', 15)" title="Inject Acetylene Gas Bag">⛽ C₂H₂ Acetylene</button>
+      <button class="pill-btn" style="border-color:#a78bfa;color:#ddd6fe;" onclick="triggerFireTest('flame')" title="Bunsen / Flame Color & Pop Test">🕯️ Flame Test</button>
       <a class="pill-btn" href="/pesticide">🦟 Pesticide Lab</a>
       <button class="pill-btn active" onclick="focusAngle(0, 'Central Reactor Bench (0°)')">⚗️ Reactor</button>
       <button class="pill-btn" onclick="focusAngle(-58, 'CDH Reagent Rack (-58°)')">🧴 CDH Rack</button>
@@ -261,11 +265,20 @@
         <span class="f-chip" onclick="quickFormula('EDTA')">EDTA</span>
         <span class="f-chip" onclick="selectCat('Periodic Metals')">⚙️ All Metals</span>
         <span class="f-chip" onclick="selectCat('Gases & Non-Metals')">💨 All Gases</span>
+        <span class="f-chip" onclick="selectCat('Oxidizers')">🔥 Oxidizers</span>
         <span class="f-chip" onclick="selectCat('Periodic Elements')">⚛️ Periodic Table (118)</span>
       </div>
     </div>
     <div class="cat-strip" id="catStrip"></div>
     <div class="chem-list" id="chemList"></div>
+    <div id="leftReactionOutput" style="border-top:1px solid rgba(56,189,248,0.35);background:rgba(6,12,26,0.96);padding:8px 10px;font-size:11px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <span style="font-weight:800;color:#38bdf8;">🧪 Vessel State &amp; Products</span>
+        <span id="phaseBadge" style="font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:4px;background:rgba(148,163,184,0.2);color:#cbd5e1;">EMPTY</span>
+      </div>
+      <div style="margin-bottom:3px;"><span style="color:#94a3b8;">💨 Generated Gases:</span> <strong id="genGasOut" style="color:#7dd3fc;">None</strong></div>
+      <div><span style="color:#94a3b8;">⚗️ Formed Solution / Solid:</span> <strong id="genSolOut" style="color:#6ee7b7;">Empty Vessel</strong></div>
+    </div>
   </div>
 
   <!-- RIGHT: REAL-TIME TELEMETRY, EXOTHERMIC THERMODYNAMICS & NPK ASSAY -->
@@ -337,7 +350,7 @@
 
     <div class="ctrl-group">
       <span>🔥 Hotplate Set:</span>
-      <input type="range" id="heatSlider" min="20" max="95" step="1" value="25" oninput="updateControls()">
+      <input type="range" id="heatSlider" min="0" max="350" step="5" value="25" oninput="updateControls()">
       <span id="heatLabel" style="color:var(--amber);min-width:44px;">25°C</span>
     </div>
 
@@ -605,7 +618,9 @@ function recalculateChemistry(triggerBurst) {
   state.heatKj = totalNetKj;
   state.deltaT = deltaT;
   const baseT = Math.max(state.ambientTemp, state.heaterTemp);
-  state.liveTemp = Math.max(4.0, Math.min(104.0, baseT + deltaT));
+  const hasWaterSolvent = state.batch.some(b => ['dm_water','hplc_water','ammonia_25','hcl_36','h2o2_30','naocl_sol'].includes(b.chem.id));
+  const maxAllowedTemp = hasWaterSolvent ? Math.min(145.0, 102.0 + totalMass * 0.025) : 380.0;
+  state.liveTemp = Math.max(-15.0, Math.min(maxAllowedTemp, baseT + deltaT));
 
   if (neutralizedMol > 0.02) rxns.push(`🔥 Exothermic Neutralization (${neutralizedMol.toFixed(2)} mol): +${neutHeatKj.toFixed(1)} kJ released!`);
   if (solHeatKj > 3.0) rxns.push(`🌡️ Exothermic Dissolution: +${solHeatKj.toFixed(1)} kJ heat generated.`);
@@ -736,7 +751,7 @@ function quickFormula(f) {
 }
 
 function renderCategories() {
-  const cats = ['All', 'Periodic Metals', 'Gases & Non-Metals', 'Periodic Elements', 'Solvents', 'Acids & Bases', 'Primary NPK', 'Secondary (Ca/Mg/S)', 'Micronutrients', 'Chelators', 'SC Adjuvants', 'Biostimulants', 'QC Indicators'];
+  const cats = ['All', 'Oxidizers', 'Periodic Metals', 'Gases & Non-Metals', 'Periodic Elements', 'Solvents', 'Acids & Bases', 'Primary NPK', 'Secondary (Ca/Mg/S)', 'Micronutrients', 'Chelators', 'SC Adjuvants', 'Biostimulants', 'QC Indicators'];
   document.getElementById('catStrip').innerHTML = cats.map(c =>
     `<button class="cat-pill ${state.selectedCat === c ? 'active' : ''}" onclick="selectCat('${c}')">${c}</button>`
   ).join('');
@@ -3579,6 +3594,577 @@ const PERIODIC_AND_GASES_DATA = [
     });
   }
 })();
+
+
+const EXTRA_OXIDIZERS = [
+  {
+    "id": "kmno4",
+    "code": "029642",
+    "cas": "7722-64-7",
+    "name": "Potassium Permanganate AR (Strong Oxidizer)",
+    "hi": "\u092a\u094b\u091f\u0947\u0936\u093f\u092f\u092e \u092a\u0930\u092e\u0948\u0902\u0917\u0928\u0947\u091f (\u0932\u093e\u0932 \u0926\u0935\u093e)",
+    "formula": "KMnO\u2084",
+    "mw": 158.03,
+    "cat": "Oxidizers",
+    "sg": 2.7,
+    "ph": 7.4,
+    "role": "oxidizer",
+    "state": "solid",
+    "color": "rgba(134, 25, 143, 0.92)",
+    "heatSol": 24.0,
+    "n": {
+      "K2O": 29.8,
+      "Mn": 34.7
+    }
+  },
+  {
+    "id": "k2cr2o7_ox",
+    "code": "029600",
+    "cas": "7778-50-9",
+    "name": "Potassium Dichromate AR (Oxidizer)",
+    "hi": "\u092a\u094b\u091f\u0947\u0936\u093f\u092f\u092e \u0921\u093e\u0907\u0915\u094d\u0930\u094b\u092e\u0947\u091f",
+    "formula": "K\u2082Cr\u2082O\u2087",
+    "mw": 294.18,
+    "cat": "Oxidizers",
+    "sg": 2.68,
+    "ph": 4.2,
+    "role": "oxidizer",
+    "state": "solid",
+    "color": "rgba(249, 115, 22, 0.88)",
+    "heatSol": 16.0,
+    "n": {
+      "K2O": 32.0
+    }
+  },
+  {
+    "id": "kclo3",
+    "code": "029592",
+    "cas": "3811-04-9",
+    "name": "Potassium Chlorate Pure (Oxidizer)",
+    "hi": "\u092a\u094b\u091f\u0947\u0936\u093f\u092f\u092e \u0915\u094d\u0932\u094b\u0930\u0947\u091f",
+    "formula": "KClO\u2083",
+    "mw": 122.55,
+    "cat": "Oxidizers",
+    "sg": 2.32,
+    "ph": 7.0,
+    "role": "oxidizer",
+    "state": "solid",
+    "color": "rgba(248, 250, 252, 0.85)",
+    "heatSol": 18.5,
+    "n": {
+      "K2O": 38.4
+    }
+  },
+  {
+    "id": "kclo4",
+    "code": "029640",
+    "cas": "7778-74-7",
+    "name": "Potassium Perchlorate AR (Oxidizer)",
+    "hi": "\u092a\u094b\u091f\u0947\u0936\u093f\u092f\u092e \u092a\u0930\u0915\u094d\u0932\u094b\u0930\u0947\u091f",
+    "formula": "KClO\u2084",
+    "mw": 138.55,
+    "cat": "Oxidizers",
+    "sg": 2.52,
+    "ph": 7.0,
+    "role": "oxidizer",
+    "state": "solid",
+    "color": "rgba(248, 250, 252, 0.85)",
+    "heatSol": 15.0,
+    "n": {
+      "K2O": 34.0
+    }
+  },
+  {
+    "id": "nh4no3",
+    "code": "027188",
+    "cas": "6484-52-2",
+    "name": "Ammonium Nitrate Purified (Oxidizer/N)",
+    "hi": "\u0905\u092e\u094b\u0928\u093f\u092f\u092e \u0928\u093e\u0907\u091f\u094d\u0930\u0947\u091f (34% N)",
+    "formula": "NH\u2084NO\u2083",
+    "mw": 80.04,
+    "cat": "Oxidizers",
+    "sg": 1.72,
+    "ph": 5.4,
+    "role": "oxidizer",
+    "state": "solid",
+    "color": "rgba(241, 245, 249, 0.82)",
+    "heatSol": -16.2,
+    "n": {
+      "N": 35.0
+    }
+  },
+  {
+    "id": "nano3",
+    "code": "030148",
+    "cas": "7631-99-4",
+    "name": "Sodium Nitrate Purified (Oxidizer)",
+    "hi": "\u0938\u094b\u0921\u093f\u092f\u092e \u0928\u093e\u0907\u091f\u094d\u0930\u0947\u091f",
+    "formula": "NaNO\u2083",
+    "mw": 84.99,
+    "cat": "Oxidizers",
+    "sg": 2.26,
+    "ph": 7.0,
+    "role": "oxidizer",
+    "state": "solid",
+    "color": "rgba(241, 245, 249, 0.82)",
+    "heatSol": -11.5,
+    "n": {
+      "N": 16.4
+    }
+  },
+  {
+    "id": "h2o2_30",
+    "code": "028750",
+    "cas": "7722-84-1",
+    "name": "Hydrogen Peroxide 30% w/v (Liquid Oxidizer)",
+    "hi": "\u0939\u093e\u0907\u0921\u094d\u0930\u094b\u091c\u0928 \u092a\u0947\u0930\u094b\u0915\u094d\u0938\u093e\u0907\u0921 30%",
+    "formula": "H\u2082O\u2082",
+    "mw": 34.01,
+    "cat": "Oxidizers",
+    "sg": 1.11,
+    "ph": 4.5,
+    "role": "oxidizer",
+    "state": "liquid",
+    "color": "rgba(224, 242, 254, 0.45)",
+    "heatSol": 28.5,
+    "n": {}
+  },
+  {
+    "id": "naocl_sol",
+    "code": "023039",
+    "cas": "7681-52-9",
+    "name": "Sodium Hypochlorite Solution (Bleach Oxidizer)",
+    "hi": "\u0938\u094b\u0921\u093f\u092f\u092e \u0939\u093e\u0907\u092a\u094b\u0915\u094d\u0932\u094b\u0930\u093e\u0907\u091f",
+    "formula": "NaOCl",
+    "mw": 74.44,
+    "cat": "Oxidizers",
+    "sg": 1.21,
+    "ph": 11.8,
+    "role": "oxidizer",
+    "state": "liquid",
+    "color": "rgba(254, 249, 195, 0.52)",
+    "heatSol": 14.0,
+    "n": {}
+  },
+  {
+    "id": "nh4_persulphate",
+    "code": "027195",
+    "cas": "7727-54-0",
+    "name": "Ammonium Persulphate AR (Oxidizer)",
+    "hi": "\u0905\u092e\u094b\u0928\u093f\u092f\u092e \u092a\u0930\u0938\u0932\u094d\u092b\u0947\u091f",
+    "formula": "(NH\u2084)\u2082S\u2082O\u2088",
+    "mw": 228.19,
+    "cat": "Oxidizers",
+    "sg": 1.98,
+    "ph": 4.2,
+    "role": "oxidizer",
+    "state": "solid",
+    "color": "rgba(248, 250, 252, 0.85)",
+    "heatSol": 8.5,
+    "n": {
+      "N": 12.2,
+      "S": 28.1
+    }
+  },
+  {
+    "id": "mno2_ox",
+    "code": "029138",
+    "cas": "1313-13-9",
+    "name": "Manganese Dioxide Activated (Oxidizer/Catalyst)",
+    "hi": "\u092e\u0948\u0902\u0917\u0928\u0940\u091c \u0921\u093e\u0907\u0911\u0915\u094d\u0938\u093e\u0907\u0921",
+    "formula": "MnO\u2082",
+    "mw": 86.94,
+    "cat": "Oxidizers",
+    "sg": 5.03,
+    "ph": 7.0,
+    "role": "oxidizer",
+    "state": "solid",
+    "color": "rgba(30, 41, 59, 0.92)",
+    "heatSol": 4.0,
+    "n": {
+      "Mn": 63.2
+    }
+  },
+  {
+    "id": "cac2_carbide",
+    "code": "026034",
+    "cas": "75-20-7",
+    "name": "Calcium Carbide Technical (Generates C\u2082H\u2082 Gas)",
+    "hi": "\u0915\u0948\u0932\u094d\u0936\u093f\u092f\u092e \u0915\u093e\u0930\u094d\u092c\u093e\u0907\u0921 (\u090f\u0938\u093f\u091f\u093f\u0932\u0940\u0928 \u0917\u0948\u0938 \u0939\u0947\u0924\u0941)",
+    "formula": "CaC\u2082",
+    "mw": 64.1,
+    "cat": "Oxidizers",
+    "sg": 2.22,
+    "ph": 12.4,
+    "role": "carbide",
+    "state": "solid",
+    "color": "rgba(71, 85, 105, 0.90)",
+    "heatSol": 34.0,
+    "n": {
+      "Ca": 62.5
+    }
+  },
+  {
+    "id": "nahco3_gas",
+    "code": "030115",
+    "cas": "144-55-8",
+    "name": "Sodium Bicarbonate (Generates CO\u2082 with Acid)",
+    "hi": "\u0938\u094b\u0921\u093f\u092f\u092e \u092c\u093e\u0907\u0915\u093e\u0930\u094d\u092c\u094b\u0928\u0947\u091f (\u092e\u0940\u0920\u093e \u0938\u094b\u0921\u093e)",
+    "formula": "NaHCO\u2083",
+    "mw": 84.01,
+    "cat": "Acids & Bases",
+    "sg": 2.2,
+    "ph": 8.3,
+    "role": "carbonate_base",
+    "baseEq": 1.18,
+    "state": "solid",
+    "color": "rgba(248, 250, 252, 0.85)",
+    "heatSol": -5.5,
+    "n": {}
+  },
+  {
+    "id": "na2co3_gas",
+    "code": "030095",
+    "cas": "497-19-8",
+    "name": "Sodium Carbonate Anhydrous (Soda Ash)",
+    "hi": "\u0938\u094b\u0921\u093f\u092f\u092e \u0915\u093e\u0930\u094d\u092c\u094b\u0928\u0947\u091f",
+    "formula": "Na\u2082CO\u2083",
+    "mw": 105.99,
+    "cat": "Acids & Bases",
+    "sg": 2.54,
+    "ph": 11.5,
+    "role": "carbonate_base",
+    "baseEq": 1.85,
+    "state": "solid",
+    "color": "rgba(248, 250, 252, 0.85)",
+    "heatSol": 12.5,
+    "n": {}
+  }
+];
+(function registerOxidizers() {
+  if (typeof CDH_CHEMICALS !== 'undefined') {
+    EXTRA_OXIDIZERS.forEach(item => {
+      if (!CDH_CHEMICALS.some(c => c.id === item.id)) {
+        CDH_CHEMICALS.push(item);
+      }
+    });
+  }
+})();
+
+// Helper to classify physical state of each chemical ('solid', 'liquid', 'gas')
+function getChemPhase(chem) {
+  if (chem.state) return chem.state;
+  if (chem.role === 'gas' || chem.id.startsWith('gas_')) return 'gas';
+  if (chem.role === 'solvent') return 'liquid';
+  if (['h3po4_85','h3po4_88','polyphosphoric','hno3_70','h2so4_98','hcl_36','acetic_acid','ammonia_25','mea','dea','kts','triton_x100','tween_20','silicone_oil','ethrel','pt_35_br','pt_80_hg'].includes(chem.id)) {
+    return 'liquid';
+  }
+  return 'solid';
+}
+
+state.fireAnim = null; // { mode: 'matchbox'|'flame', timer: 0, label: '', color: '', pop: false }
+state.generatedGases = [];
+state.formedProduct = 'Empty Vessel';
+
+function doseGasBag(chemId, grams) {
+  addChemical(chemId, grams);
+  focusAngle(0, 'Central Reactor Bench (0°)');
+}
+
+function triggerFireTest(mode) {
+  focusAngle(0, 'Central Reactor Bench (0°)');
+  const gases = state.generatedGases || [];
+  const ids = state.batch.map(b => b.chem.id);
+  let label = '🔥 Matchbox Splint Test: Normal Flame';
+  let color = '#f59e0b';
+  let pop = false;
+
+  if (gases.some(g => g.includes('H₂'))) {
+    label = '💥 H₂ GAS IGNITED! Loud "POP" Sound + Pale Blue Flame!';
+    color = '#38bdf8';
+    pop = true;
+    state.deltaT += 14.0;
+    state.liveTemp = Math.min(380, state.liveTemp + 28.0);
+  } else if (gases.some(g => g.includes('C₂H₂'))) {
+    label = '🔥 ACETYLENE (C₂H₂) IGNITED! Bright Yellow-White Sooty Flame!';
+    color = '#fde047';
+    pop = true;
+    state.deltaT += 22.0;
+    state.liveTemp = Math.min(380, state.liveTemp + 45.0);
+  } else if (gases.some(g => g.includes('O₂')) || ids.some(id => ['kmno4','kclo3','kclo4','h2o2_30','nh4no3','nano3'].includes(id))) {
+    label = '✨ OXIDIZER TEST! Splint Relights & Burns Fiercely in O₂!';
+    color = '#fb7185';
+    state.deltaT += 10.0;
+    state.liveTemp = Math.min(380, state.liveTemp + 20.0);
+  } else if (gases.some(g => g.includes('CO₂'))) {
+    label = '💨 CO₂ EXTINGUISHED MATCHBOX FLAME!';
+    color = '#94a3b8';
+  } else if (ids.includes('pt_11_na') || ids.includes('nacl')) {
+    label = '🟡 FLAME TEST: Golden-Yellow Flame (Sodium Na⁺)';
+    color = '#facc15';
+  } else if (ids.includes('pt_19_k') || ids.includes('koh') || ids.includes('kno3') || ids.includes('kcl')) {
+    label = '🟣 FLAME TEST: Lilac-Violet Flame (Potassium K⁺)';
+    color = '#c084fc';
+  } else if (ids.includes('pt_29_cu') || ids.includes('cuso4_5h2o')) {
+    label = '🟢 FLAME TEST: Blue-Green Flame (Copper Cu²⁺)';
+    color = '#10b981';
+  } else if (ids.includes('pt_20_ca') || ids.includes('ca_nitrate') || ids.includes('caco3')) {
+    label = '🟠 FLAME TEST: Brick-Red Flame (Calcium Ca²⁺)';
+    color = '#f97316';
+  } else if (ids.includes('boric_acid') || ids.includes('borax')) {
+    label = '💚 FLAME TEST: Bright Apple-Green Flame (Boron B)';
+    color = '#4ade80';
+  }
+
+  state.fireAnim = { mode, timer: 110, label, color, pop };
+  const rxnBox = document.getElementById('rxnLog');
+  if (rxnBox) {
+    rxnBox.innerHTML = `<b>${label}</b><br>` + rxnBox.innerHTML;
+  }
+}
+
+// Override recalculateChemistry to accurately track Solid vs Liquid vs Gas phases & left-side products
+const _origRecalc = recalculateChemistry;
+recalculateChemistry = function(triggerBurst) {
+  _origRecalc(triggerBurst);
+
+  let liquidMass = 0, solidMass = 0, gasMass = 0;
+  let liquidVol = 0, solidVol = 0;
+  const ids = state.batch.map(b => b.chem.id);
+  const roles = state.batch.map(b => b.chem.role);
+
+  state.batch.forEach(({ chem, grams }) => {
+    const p = getChemPhase(chem);
+    if (p === 'liquid') {
+      liquidMass += grams;
+      liquidVol += grams / (chem.sg || 1.0);
+    } else if (p === 'solid') {
+      solidMass += grams;
+      solidVol += grams / (chem.sg || 1.8);
+    } else {
+      gasMass += grams;
+    }
+  });
+
+  // Detect Gases Generated inside Glassware
+  const gases = [];
+  const hasWater = ids.includes('dm_water') || ids.includes('hplc_water') || liquidMass > 40;
+  const hasAcid = roles.includes('acid');
+  const hasCarb = roles.includes('carbonate_base') || roles.includes('insoluble_carb');
+  const hasReactiveMetal = roles.includes('reactive_metal') || ids.some(id => ['pt_30_zn','pt_26_fe','pt_13_al','pt_12_mg','pt_11_na','pt_19_k','pt_20_ca','pt_3_li'].includes(id));
+
+  if (ids.includes('pt_1_h')) gases.push('H₂ (Hydrogen Gas Bag)');
+  if (hasWater && hasReactiveMetal) gases.push('H₂ (Hydrogen Evolved from Metal)');
+  if (hasAcid && (ids.includes('pt_30_zn') || ids.includes('pt_26_fe') || ids.includes('pt_12_mg') || ids.includes('pt_13_al'))) {
+    if (!gases.some(g => g.includes('H₂'))) gases.push('H₂ (Hydrogen Gas)');
+  }
+  if (ids.includes('gas_c2h2') || (ids.includes('cac2_carbide') && hasWater)) {
+    gases.push('C₂H₂ (Acetylene Gas)');
+  }
+  if (ids.includes('gas_co2') || (hasAcid && hasCarb)) {
+    gases.push('CO₂ (Carbon Dioxide Effervescence)');
+  }
+  if (ids.includes('gas_nh3') || (ids.includes('ammonia_25') && state.liveTemp > 38) || ((ids.includes('dap') || ids.includes('map') || ids.includes('nh4_2so4')) && (ids.includes('koh') || ids.includes('naoh') || ids.includes('cao')))) {
+    gases.push('NH₃ (Ammonia Gas)');
+  }
+  if (ids.includes('pt_8_o') || (ids.includes('h2o2_30') && (ids.includes('kmno4') || ids.includes('mno2_ox')))) {
+    gases.push('O₂ (Oxygen Gas)');
+  }
+  if (ids.includes('pt_17_cl') || ((ids.includes('kmno4') || ids.includes('naocl_sol') || ids.includes('mno2_ox')) && ids.includes('hcl_36'))) {
+    gases.push('Cl₂ (Chlorine Gas)');
+  }
+  if (ids.includes('gas_no2') || (ids.includes('hno3_70') && (ids.includes('pt_29_cu') || ids.includes('pt_26_fe')))) {
+    gases.push('NO₂ (Brown Nitrogen Dioxide)');
+  }
+  if (ids.includes('gas_h2s')) gases.push('H₂S (Hydrogen Sulphide)');
+  if (ids.includes('gas_so2')) gases.push('SO₂ (Sulphur Dioxide)');
+  if (ids.includes('gas_ch4')) gases.push('CH₄ (Methane)');
+  if (ids.includes('gas_o3')) gases.push('O₃ (Ozone)');
+  if (ids.includes('pt_7_n')) gases.push('N₂ (Nitrogen)');
+  if (ids.includes('pt_2_he')) gases.push('He (Helium)');
+  if (ids.includes('pt_18_ar')) gases.push('Ar (Argon)');
+
+  state.generatedGases = gases;
+
+  // Identify Formed Solution / Solid Product
+  let product = 'Empty Vessel';
+  let phaseLabel = 'EMPTY';
+  if (state.batch.length > 0) {
+    if (liquidMass === 0 && solidMass > 0 && gasMass === 0) {
+      phaseLabel = 'DRY SOLID / POWDER';
+      const solidNames = state.batch.filter(b => getChemPhase(b.chem) === 'solid').map(b => b.chem.formula);
+      product = `Dry Solid Mixture: ${solidNames.join(' + ')} (No Liquid Solvent)`;
+    } else if (liquidMass === 0 && solidMass === 0 && gasMass > 0) {
+      phaseLabel = 'GAS PHASE ONLY';
+      product = `Pure Gas Atmosphere in Vessel (${gases.join(', ')})`;
+    } else {
+      phaseLabel = solidMass > 0 && liquidMass < solidMass * 0.4 ? 'WET PASTE / SLURRY' : 'AQUEOUS / LIQUID SOLUTION';
+      if (ids.includes('h3po4_85') && ids.includes('koh')) product = 'Monopotassium / Dipotassium Phosphate Solution (KH₂PO₄ / K₂HPO₄)';
+      else if (ids.includes('hno3_70') && ids.includes('koh')) product = 'Potassium Nitrate Solution (KNO₃)';
+      else if (ids.includes('h2so4_98') && ids.includes('koh')) product = 'Potassium Sulphate Solution (K₂SO₄)';
+      else if (ids.includes('h3po4_85') && ids.includes('ammonia_25')) product = 'Ammonium Phosphate Solution (MAP / DAP)';
+      else if (ids.includes('cac2_carbide') && hasWater) product = 'Calcium Hydroxide Slurry Ca(OH)₂ + C₂H₂ Gas';
+      else if (ids.includes('kmno4') && hasWater) product = 'Aqueous Potassium Permanganate Oxidizing Solution (KMnO₄)';
+      else if (ids.includes('cuso4_5h2o') && hasWater) product = 'Aqueous Copper(II) Sulphate Solution (CuSO₄·5H₂O)';
+      else if (ids.includes('urea') && hasWater) product = 'Endothermic Aqueous Urea Solution (CH₄N₂O)';
+      else if (state.liquid && state.liquid.hasPrecip) product = `${state.liquid.stability} + Supernatant Solution`;
+      else {
+        const grade = document.getElementById('npkGradeBadge') ? document.getElementById('npkGradeBadge').textContent : '';
+        const solutes = state.batch.filter(b => b.chem.role !== 'solvent').map(b => b.chem.formula).slice(0, 4).join(' + ');
+        product = solutes ? `${grade} Solution (${solutes})` : 'Pure Deionized Water (H₂O)';
+      }
+    }
+  }
+  state.formedProduct = product;
+
+  // Update Left-Side Output Panel
+  const elGas = document.getElementById('genGasOut');
+  const elSol = document.getElementById('genSolOut');
+  const elPhase = document.getElementById('phaseBadge');
+  if (elGas) elGas.textContent = gases.length ? gases.join(' • ') : 'None (No Gas Evolved)';
+  if (elSol) elSol.textContent = product;
+  if (elPhase) {
+    elPhase.textContent = phaseLabel;
+    elPhase.style.background = phaseLabel.includes('SOLID') ? 'rgba(245,158,11,0.25)' : (phaseLabel.includes('GAS') ? 'rgba(56,189,248,0.25)' : 'rgba(16,185,129,0.25)');
+    elPhase.style.color = phaseLabel.includes('SOLID') ? '#fde68a' : (phaseLabel.includes('GAS') ? '#7dd3fc' : '#6ee7b7');
+  }
+
+  // Pass solid/liquid/gas breakdown to state.liquid for accurate visual rendering!
+  if (state.liquid) {
+    state.liquid.liquidMass = liquidMass;
+    state.liquid.solidMass = solidMass;
+    state.liquid.gasMass = gasMass;
+    state.liquid.liquidVol = Math.min(1000, liquidVol);
+    state.liquid.solidVol = Math.min(900, solidVol);
+    state.liquid.isDrySolidOnly = (liquidMass === 0 && solidMass > 0);
+    state.liquid.isGasOnly = (liquidMass === 0 && solidMass === 0 && gasMass > 0);
+    if (gases.length > 0) state.liquid.effervescence = true;
+  }
+};
+
+// Patch drawReactorBench to render Dry Solids as granular mound/crystals (NOT liquid!),
+// Gases as floating gas cloud + gas bag badge, and Matchbox/Flame tests!
+const _origDrawReactor = drawReactorBench;
+drawReactorBench = function(W, benchY) {
+  const L = state.liquid || {};
+  // If dry solid only, temporarily set L.vol = 0 so _origDrawReactor doesn't draw flat liquid, then we draw realistic solid crystal mound!
+  const savedVol = L.vol;
+  if (L.isDrySolidOnly || L.isGasOnly) {
+    L.vol = 0;
+  }
+  _origDrawReactor(W, benchY);
+  L.vol = savedVol;
+
+  const cx = angleToX(0, W);
+  if (cx < -280 || cx > W + 280) return;
+  const py = benchY - 12;
+  const vBottom = py - 6;
+  const vHeight = 220;
+  const vTop = vBottom - vHeight;
+
+  // 1. Render Dry Solid Powder / Metal Granules / Crystals Mound when no liquid or undissolved solid present
+  if (L.solidMass > 0 && (L.isDrySolidOnly || L.solidMass > L.liquidMass * 1.4)) {
+    const moundH = Math.min(150, 22 + (L.solidVol / 850) * 145);
+    ctx.save();
+    ctx.beginPath();
+    rr(ctx, cx - 68, vTop + 4, 136, vHeight - 6, [2, 2, 12, 12]);
+    ctx.clip();
+
+    // Granular Solid Powder Mound
+    ctx.fillStyle = `rgba(${L.r || 203}, ${L.g || 213}, ${L.b || 225}, 0.94)`;
+    ctx.beginPath();
+    ctx.moveTo(cx - 72, vBottom);
+    ctx.lineTo(cx - 72, vBottom - moundH * 0.72);
+    ctx.quadraticCurveTo(cx, vBottom - moundH * 1.28, cx + 72, vBottom - moundH * 0.72);
+    ctx.lineTo(cx + 72, vBottom);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crystal / Granule Texture Dots
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    for (let i = 0; i < 45; i++) {
+      const gx = cx - 58 + ((i * 29) % 116);
+      const gy = vBottom - 6 - ((i * 17) % Math.max(12, Math.round(moundH * 0.75)));
+      ctx.fillRect(gx, gy, 2.5, 2.5);
+    }
+    ctx.restore();
+
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`SOLID PHASE (${Math.round(L.solidMass)}g)`, cx, vBottom - Math.min(135, moundH + 8));
+  }
+
+  // 2. Render Gas Cloud & Gas Evolution inside Headspace of Glassware
+  if (state.generatedGases && state.generatedGases.length > 0) {
+    const gasGrad = ctx.createLinearGradient(0, vTop, 0, vTop + 110);
+    const isBrownNo2 = state.generatedGases.some(g => g.includes('NO₂'));
+    const isGreenCl2 = state.generatedGases.some(g => g.includes('Cl₂'));
+    const gColor = isBrownNo2 ? '234, 88, 12' : (isGreenCl2 ? '163, 230, 53' : '125, 211, 252');
+    gasGrad.addColorStop(0, `rgba(${gColor}, 0.34)`);
+    gasGrad.addColorStop(1, `rgba(${gColor}, 0.02)`);
+    ctx.fillStyle = gasGrad;
+    ctx.fillRect(cx - 64, vTop + 4, 128, 110);
+
+    // Rising Gas Bubbles / Particles in Headspace
+    ctx.fillStyle = `rgba(${gColor}, 0.75)`;
+    const t = Date.now() / 300;
+    for (let i = 0; i < 10; i++) {
+      const bx = cx - 42 + ((i * 19 + Math.sin(t + i) * 8) % 84);
+      const by = vTop + 95 - (((t * 25 + i * 13) % 85));
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 3. Render Matchbox / Flame Ignition Test Animation
+  if (state.fireAnim && state.fireAnim.timer > 0) {
+    state.fireAnim.timer--;
+    const flicker = Math.sin(Date.now() / 45) * 5;
+
+    // Wooden Matchstick / Torch entering top of glassware
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + 85, vTop - 55);
+    ctx.lineTo(cx + 12, vTop - 8);
+    ctx.stroke();
+
+    // Matchbox Icon on Right
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(cx + 76, vTop - 72, 34, 20);
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 7.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('MATCH', cx + 93, vTop - 59);
+
+    // Flame Cone
+    const fRadius = state.fireAnim.pop ? (26 + flicker) : (15 + flicker * 0.6);
+    const fGrad = ctx.createRadialGradient(cx + 8, vTop - 10, 3, cx + 8, vTop - 16, fRadius);
+    fGrad.addColorStop(0, '#ffffff');
+    fGrad.addColorStop(0.45, state.fireAnim.color);
+    fGrad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+    ctx.fillStyle = fGrad;
+    ctx.beginPath();
+    ctx.arc(cx + 8, vTop - 14, fRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fire Test Result Banner
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+    ctx.strokeStyle = state.fireAnim.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    rr(ctx, cx - 155, vTop - 96, 310, 24, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(state.fireAnim.label, cx, vTop - 80);
+  }
+};
 
 resizeCanvas();
 renderCategories();
