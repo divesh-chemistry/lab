@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>360° CDH Virtual Fertilizer Formulation & Chemistry Lab</title>
+<title>360° Divesh Virtual Fertilizer Formulation & Chemistry Lab</title>
 <style>
   :root {
     --bg: #070d19;
@@ -36,7 +36,7 @@
     padding: 8px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
   }
   .brand { display: flex; align-items: center; gap: 8px; }
-  .cdh-badge {
+  .Divesh-badge {
     background: linear-gradient(135deg, #0284c7, #0ea5e9); color: #fff;
     font-weight: 800; font-size: 12px; padding: 4px 8px; border-radius: 6px;
   }
@@ -121,7 +121,7 @@
   .btn-shelf { background: linear-gradient(135deg, #0284c7, #0ea5e9); }
   .btn-clear { background: rgba(244, 63, 94, 0.25); border: 1px solid var(--rose); color: #fda4af; }
 
-  /* Left CDH Chemical Shelf Drawer */
+  /* Left Divesh Chemical Shelf Drawer */
   .chem-drawer {
     position: absolute; top: 66px; left: 10px; width: 310px; max-height: calc(100vh - 135px);
     z-index: 19; background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
@@ -213,7 +213,7 @@
   <!-- TOP NAVIGATION & GLASSWARE SWITCHER -->
   <div class="top-bar">
     <div class="brand">
-      <span class="cdh-badge">CDH 360° LAB</span>
+      <span class="Divesh-badge">Divesh 360° LAB</span>
       <div class="title-wrap">
         <h1>Virtual Fertilizer &amp; Agrochemical R&amp;D Lab</h1>
         <p id="stationSubtitle">Station: Central Reactor Bench (0°) • Click Glassware to Switch or Drag 360°</p>
@@ -235,21 +235,21 @@
       <button class="pill-btn" style="border-color:#a78bfa;color:#ddd6fe;" onclick="triggerFireTest('flame')" title="Bunsen / Flame Color & Pop Test">🕯️ Flame Test</button>
       <a class="pill-btn" href="/pesticide">🦟 Pesticide Lab</a>
       <button class="pill-btn active" onclick="focusAngle(0, 'Central Reactor Bench (0°)')">⚗️ Reactor</button>
-      <button class="pill-btn" onclick="focusAngle(-58, 'CDH Reagent Rack (-58°)')">🧴 CDH Rack</button>
+      <button class="pill-btn" onclick="focusAngle(-58, 'Divesh Reagent Rack (-58°)')">🧴 Divesh Rack</button>
       <button class="pill-btn" onclick="focusAngle(58, 'Digital QC &amp; Thermo Station (+58°)')">📊 QC Meters</button>
       <button class="pill-btn" onclick="focusAngle(145, 'Acid Exhaust Fume Hood (145°)')">🌪️ Fume Hood</button>
       <button class="pill-btn" id="spinBtn" onclick="toggleSpin()">🔄 360° Spin</button>
     </div>
   </div>
 
-  <!-- LEFT: CDH CHEMICAL CATALOGUE & FORMULA SEARCH -->
+  <!-- LEFT: Divesh CHEMICAL CATALOGUE & FORMULA SEARCH -->
   <div class="chem-drawer" id="chemDrawer">
     <div class="drawer-head">
       <div class="search-mode-row">
         <button class="mode-btn active" id="modeAll" onclick="setSearchMode('all')">All (Name / Code / CAS)</button>
         <button class="mode-btn" id="modeFormula" onclick="setSearchMode('formula')">🧪 By Formula (सूत्र)</button>
       </div>
-      <input type="text" id="chemSearch" class="search-input" placeholder="Search H3PO4, KOH, MnCO3, Urea, CDH Code..." oninput="renderChemList()">
+      <input type="text" id="chemSearch" class="search-input" placeholder="Search H3PO4, KOH, MnCO3, Urea, Divesh Code..." oninput="renderChemList()">
       <div class="formula-chips">
         <span class="f-chip" onclick="quickFormula('H3PO4')">H₃PO₄</span>
         <span class="f-chip" onclick="quickFormula('KOH')">KOH</span>
@@ -374,7 +374,7 @@
   <div class="modal-card">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:8px;">
       <div>
-        <h2 style="font-size:16px;color:#38bdf8;">CDH Laboratory Fertilizer Formulation &amp; QC Batch Report</h2>
+        <h2 style="font-size:16px;color:#38bdf8;">Divesh Laboratory Fertilizer Formulation &amp; QC Batch Report</h2>
         <p style="font-size:11px;color:#94a3b8;" id="repTimestamp"></p>
       </div>
       <button class="pill-btn" onclick="closeReport()">✖ Close</button>
@@ -389,9 +389,9 @@
 
 <script>
 // ============================================================================
-// 1. CDH CATALOGUE CHEMICAL DATABASE
+// 1. Divesh CATALOGUE CHEMICAL DATABASE
 // ============================================================================
-const CDH_CHEMICALS = [
+const Divesh_CHEMICALS = [
   { id:'dm_water', code:'025600', cas:'7732-18-5', name:'D.M. Water (Deionized)', hi:'डी.एम. वाटर (शुद्ध जल)', formula:'H₂O', mw:18.02, cat:'Solvents', sg:1.00, ph:7.0, role:'solvent', color:'rgba(56,189,248,0.42)', heatSol:0, n:{} },
   { id:'hplc_water', code:'779600', cas:'7732-18-5', name:'Water HPLC Grade', hi:'एचपीएलसी ग्रेड जल', formula:'H₂O', mw:18.02, cat:'Solvents', sg:1.00, ph:7.0, role:'solvent', color:'rgba(56,189,248,0.42)', heatSol:0, n:{} },
   { id:'meg', code:'028540', cas:'107-21-1', name:'Ethylene Glycol (MEG)', hi:'मोनो एथिलीन ग्लाइकॉल', formula:'C₂H₆O₂', mw:62.07, cat:'Solvents', sg:1.11, ph:7.0, role:'solvent', color:'rgba(203,213,225,0.45)', heatSol:1.2, n:{} },
@@ -510,7 +510,7 @@ function getDefaultPurity(chem) {
 }
 
 function addChemical(chemId, grams, customPurity) {
-  const chem = CDH_CHEMICALS.find(c => c.id === chemId);
+  const chem = Divesh_CHEMICALS.find(c => c.id === chemId);
   if (!chem) return;
   const gVal = parseFloat(grams);
   if (isNaN(gVal) || gVal <= 0) return;
@@ -813,7 +813,7 @@ function renderChemList() {
   const normQ = normalizeFormula(rawQ);
   const lowQ = rawQ.toLowerCase();
 
-  const filtered = CDH_CHEMICALS.filter(c => {
+  const filtered = Divesh_CHEMICALS.filter(c => {
     if (state.selectedCat !== 'All' && c.cat !== state.selectedCat) return false;
     if (!rawQ) return true;
     const normF = normalizeFormula(c.formula);
@@ -836,7 +836,7 @@ function renderChemList() {
         <span class="chem-formula">${c.formula}</span>
       </div>
       <div class="chem-meta">
-        <span>CDH: <b>${c.code}</b></span><span>CAS: ${c.cas}</span>
+        <span>Divesh: <b>${c.code}</b></span><span>CAS: ${c.cas}</span>
         ${nutTags ? `<span style="color:#6ee7b7;">${nutTags}</span>` : ''}
         ${heatTag ? `<span style="color:#fda4af;">${heatTag}</span>` : ''}
       </div>
@@ -859,7 +859,7 @@ function renderChemList() {
 function renderBatchList() {
   const box = document.getElementById('batchList');
   if (!state.batch.length) {
-    box.innerHTML = `<div style="font-size:11px;color:#94a3b8;text-align:center;padding:8px;">Vessel is empty. Add reagents from CDH Shelf or click bottles on 360° Rack.</div>`;
+    box.innerHTML = `<div style="font-size:11px;color:#94a3b8;text-align:center;padding:8px;">Vessel is empty. Add reagents from Divesh Shelf or click bottles on 360° Rack.</div>`;
     return;
   }
   box.innerHTML = state.batch.map((b, i) => {
@@ -926,7 +926,7 @@ function loadRecipe(key) {
 
 function openReport() {
   const L = state.liquid || { totalMass:0, totalVol:0, ph:7, sg:1, ec:0, visc:1, stability:'EMPTY', nutGrams:{}, r:56, g:189, b:248, hasPrecip:false, insolubleMass:0, effervescence:false };
-  const batchNo = 'CDH-FERT-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.floor(100 + Math.random()*900);
+  const batchNo = 'Divesh-FERT-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.floor(100 + Math.random()*900);
   document.getElementById('repTimestamp').textContent = `Batch No: ${batchNo} • Date: ${new Date().toLocaleString()} • Vessel: ${state.glassware.toUpperCase()} • Stirrer: ${state.rpm} RPM`;
 
   // Derive Appearance & Sensory Properties
@@ -1010,9 +1010,9 @@ function openReport() {
     <h3 style="color:#38bdf8;margin:8px 0 4px;">4. Guaranteed Nutrient Assay (% w/w)</h3>
     <div style="margin-bottom:8px;">${nutRows}</div>
 
-    <h3 style="color:#38bdf8;margin:8px 0 4px;">5. CDH Bill of Materials (BOM)</h3>
+    <h3 style="color:#38bdf8;margin:8px 0 4px;">5. Divesh Bill of Materials (BOM)</h3>
     <table class="rep-table">
-      <thead><tr><th>CDH Code</th><th>Chemical Name</th><th>Formula</th><th>CAS No.</th><th>Purity</th><th>Weight (g)</th><th>% w/w</th></tr></thead>
+      <thead><tr><th>Divesh Code</th><th>Chemical Name</th><th>Formula</th><th>CAS No.</th><th>Purity</th><th>Weight (g)</th><th>% w/w</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
 
@@ -1149,7 +1149,7 @@ function drawLabScene() {
   ctx.stroke();
 
   // Render 360° Stations
-  drawCdhRack(W, benchY);
+  drawDiveshRack(W, benchY);
   drawQcStation(W, benchY);
   drawFumeHood(W, benchY);
   drawBulkStore(W, benchY);
@@ -1163,8 +1163,8 @@ function drawLabScene() {
 // ============================================================================
 (function initActivityAndTelegram() {
   const LAB_TYPE_NAME = 'Fertilizer & Periodic Chemistry Lab';
-  const LOCAL_STORAGE_KEY = 'cdh_saved_recipe_activities_v1';
-  const TG_LOCAL_KEY = 'cdh_telegram_creds_v1';
+  const LOCAL_STORAGE_KEY = 'Divesh_saved_recipe_activities_v1';
+  const TG_LOCAL_KEY = 'Divesh_telegram_creds_v1';
 
   // Inject Save & Telegram buttons into top nav-pills
   const navPills = document.querySelector('.nav-pills');
@@ -1418,7 +1418,7 @@ function drawCompass(W) {
   ctx.fillText(`🧭 View Azimuth: ${deg}°`, W / 2, 76);
 }
 
-function drawCdhRack(W, benchY) {
+function drawDiveshRack(W, benchY) {
   const cx = angleToX(-58, W);
   if (cx < -280 || cx > W + 280) return;
 
@@ -1436,7 +1436,7 @@ function drawCdhRack(W, benchY) {
   ctx.fillStyle = '#38bdf8';
   ctx.font = 'bold 11px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('CDH REAGENT RACK (Click Bottle = +50g)', cx, ry + 16);
+  ctx.fillText('Divesh REAGENT RACK (Click Bottle = +50g)', cx, ry + 16);
 
   for (let row = 0; row < 3; row++) {
     const sy = ry + 78 + row * 68;
@@ -1445,7 +1445,7 @@ function drawCdhRack(W, benchY) {
 
     for (let col = 0; col < 6; col++) {
       const idx = row * 6 + col;
-      const chem = CDH_CHEMICALS.find(c => c.id === RACK_BOTTLE_IDS[idx]);
+      const chem = Divesh_CHEMICALS.find(c => c.id === RACK_BOTTLE_IDS[idx]);
       if (!chem) continue;
 
       const bx = rx + 22 + col * 51;
@@ -3891,10 +3891,10 @@ const PERIODIC_AND_GASES_DATA = [
   }
 ];
 (function registerPeriodicAndGases() {
-  if (typeof CDH_CHEMICALS !== 'undefined') {
+  if (typeof Divesh_CHEMICALS !== 'undefined') {
     PERIODIC_AND_GASES_DATA.forEach(item => {
-      if (!CDH_CHEMICALS.some(c => c.id === item.id)) {
-        CDH_CHEMICALS.push(item);
+      if (!Divesh_CHEMICALS.some(c => c.id === item.id)) {
+        Divesh_CHEMICALS.push(item);
       }
     });
   }
@@ -4147,10 +4147,10 @@ const EXTRA_OXIDIZERS = [
   }
 ];
 (function registerOxidizers() {
-  if (typeof CDH_CHEMICALS !== 'undefined') {
+  if (typeof Divesh_CHEMICALS !== 'undefined') {
     EXTRA_OXIDIZERS.forEach(item => {
-      if (!CDH_CHEMICALS.some(c => c.id === item.id)) {
-        CDH_CHEMICALS.push(item);
+      if (!Divesh_CHEMICALS.some(c => c.id === item.id)) {
+        Divesh_CHEMICALS.push(item);
       }
     });
   }
@@ -4482,8 +4482,8 @@ requestAnimationFrame(drawLabScene);
 // AUTOMATIC TELEGRAM PUSH ENGINE (AUTO-SEND ON RECIPE CHANGE, FIRE TEST & REPORT)
 // ============================================================================
 (function initAutoTelegramEngine() {
-  const AUTO_TG_FLAG_KEY = 'cdh_auto_telegram_enabled_v1';
-  const TG_LOCAL_KEY = 'cdh_telegram_creds_v1';
+  const AUTO_TG_FLAG_KEY = 'Divesh_auto_telegram_enabled_v1';
+  const TG_LOCAL_KEY = 'Divesh_telegram_creds_v1';
   let autoDebounceTimer = null;
   let lastSentHash = '';
 
@@ -4579,7 +4579,7 @@ requestAnimationFrame(drawLabScene);
       };
 
       // Save to browser localStorage log automatically
-      const LOCAL_STORAGE_KEY = 'cdh_saved_recipe_activities_v1';
+      const LOCAL_STORAGE_KEY = 'Divesh_saved_recipe_activities_v1';
       const localRecord = Object.assign({ id: 'AUTO-' + Date.now(), timestamp: new Date().toLocaleString() }, payload);
       const existingLocal = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
       existingLocal.unshift(localRecord);
@@ -4660,8 +4660,8 @@ requestAnimationFrame(drawLabScene);
 // FINAL BATCH CLICK -> INSTANT TELEGRAM MESSAGE + RECIPE FILE SENDER
 // ============================================================================
 (function initFinalBatchTelegramSender() {
-  const TG_LOCAL_KEY = 'cdh_telegram_creds_v1';
-  const LOCAL_STORAGE_KEY = 'cdh_saved_recipe_activities_v1';
+  const TG_LOCAL_KEY = 'Divesh_telegram_creds_v1';
+  const LOCAL_STORAGE_KEY = 'Divesh_saved_recipe_activities_v1';
 
   // Rename Report button clearly to show Final Batch + Telegram Recipe action
   const repBtn = document.querySelector('.btn-report');
