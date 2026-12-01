@@ -502,22 +502,63 @@ const state = {
   searchMode: 'all'
 };
 
-function addChemical(chemId, grams) {
+function getDefaultPurity(chem) {
+  if (typeof chem.defaultPurity === 'number') return chem.defaultPurity;
+  const m = chem.name.match(/(\d+(?:\.\d+)?)%/);
+  if (m) return parseFloat(m[1]);
+  return 99.0;
+}
+
+function addChemical(chemId, grams, customPurity) {
   const chem = CDH_CHEMICALS.find(c => c.id === chemId);
   if (!chem) return;
+  const gVal = parseFloat(grams);
+  if (isNaN(gVal) || gVal <= 0) return;
 
-  const existing = state.batch.find(b => b.chem.id === chemId);
-  if (existing) existing.grams += grams;
-  else state.batch.push({ chem, grams });
+  const pVal = (customPurity !== undefined && customPurity !== null && !isNaN(parseFloat(customPurity)))
+    ? Math.max(0.1, Math.min(100, parseFloat(customPurity)))
+    : getDefaultPurity(chem);
+
+  const existing = state.batch.find(b => b.chem.id === chemId && Math.abs((b.purity ?? getDefaultPurity(chem)) - pVal) < 0.01);
+  if (existing) {
+    existing.grams += gVal;
+  } else {
+    state.batch.push({ chem, grams: gVal, purity: pVal });
+  }
 
   state.pourAnim = {
     color: chem.color.replace(/[\d.]+\)$/, '0.92)'),
-    formula: chem.formula,
-    grams: grams,
+    formula: `${chem.formula} (${pVal}%)`,
+    grams: gVal,
     timer: 55
   };
 
   recalculateChemistry(true);
+  renderBatchList();
+}
+
+function addCustomFromCard(chemId) {
+  const wInp = document.getElementById('cw_' + chemId);
+  const pInp = document.getElementById('cp_' + chemId);
+  const g = wInp ? parseFloat(wInp.value) : 50;
+  const p = pInp ? parseFloat(pInp.value) : undefined;
+  if (!isNaN(g) && g > 0) {
+    addChemical(chemId, g, p);
+  }
+}
+
+function updateBatchItem(idx, field, val) {
+  const item = state.batch[idx];
+  if (!item) return;
+  const num = parseFloat(val);
+  if (isNaN(num)) return;
+  if (field === 'grams') {
+    if (num <= 0) { removeChemical(idx); return; }
+    item.grams = num;
+  } else if (field === 'purity') {
+    item.purity = Math.max(0.1, Math.min(100, num));
+  }
+  recalculateChemistry(false);
   renderBatchList();
 }
 
@@ -548,20 +589,24 @@ function recalculateChemistry(triggerBurst) {
 
   state.batch.forEach(item => {
     const { chem, grams } = item;
+    const defP = getDefaultPurity(chem);
+    const curP = (typeof item.purity === 'number') ? item.purity : defP;
+    const pRatio = defP > 0 ? (curP / defP) : (curP / 100);
+
     totalMass += grams;
     totalVol += grams / (chem.sg || 1.0);
 
     if (chem.n) {
       for (const [el, pct] of Object.entries(chem.n)) {
-        if (nutGrams[el] !== undefined) nutGrams[el] += grams * (pct / 100);
+        if (nutGrams[el] !== undefined) nutGrams[el] += grams * (pct / 100) * pRatio;
       }
     }
-    if (chem.acidEq) totalAcidMol += (grams / 100) * chem.acidEq;
+    if (chem.acidEq) totalAcidMol += (grams / 100) * chem.acidEq * pRatio;
     if (chem.baseEq) {
-      totalBaseMol += (grams / 100) * chem.baseEq;
-      if (chem.role === 'carbonate_base') carbonateMol += (grams / 100) * chem.baseEq;
+      totalBaseMol += (grams / 100) * chem.baseEq * pRatio;
+      if (chem.role === 'carbonate_base') carbonateMol += (grams / 100) * chem.baseEq * pRatio;
     }
-    if (chem.heatSol) solHeatKj += (grams / 100) * chem.heatSol;
+    if (chem.heatSol) solHeatKj += (grams / 100) * chem.heatSol * (chem.role === 'solvent' ? 1 : pRatio);
 
     if (chem.role === 'ca_salt') hasCa = true;
     if (chem.role === 'so4_salt' || chem.id === 'h2so4_98') hasSO4 = true;
@@ -795,11 +840,17 @@ function renderChemList() {
         ${nutTags ? `<span style="color:#6ee7b7;">${nutTags}</span>` : ''}
         ${heatTag ? `<span style="color:#fda4af;">${heatTag}</span>` : ''}
       </div>
-      <div class="dose-row">
-        <button class="dose-btn" onclick="addChemical('${c.id}', 5)">+5g</button>
-        <button class="dose-btn" onclick="addChemical('${c.id}', 25)">+25g</button>
-        <button class="dose-btn" onclick="addChemical('${c.id}', 100)">+100g</button>
-        <button class="dose-btn" onclick="addChemical('${c.id}', 250)">+250g</button>
+      <div class="dose-row" style="margin-bottom:4px;">
+        <button class="dose-btn" onclick="addChemical('${c.id}', 5, document.getElementById('cp_${c.id}').value)">+5g</button>
+        <button class="dose-btn" onclick="addChemical('${c.id}', 25, document.getElementById('cp_${c.id}').value)">+25g</button>
+        <button class="dose-btn" onclick="addChemical('${c.id}', 100, document.getElementById('cp_${c.id}').value)">+100g</button>
+        <button class="dose-btn" onclick="addChemical('${c.id}', 250, document.getElementById('cp_${c.id}').value)">+250g</button>
+      </div>
+      <div style="display:flex;gap:4px;align-items:center;">
+        <input type="number" id="cw_${c.id}" placeholder="Wt (g)" value="50" min="0.1" step="any" title="Custom Weight in grams" style="width:68px;background:#060b16;border:1px solid rgba(56,189,248,0.45);border-radius:5px;color:#fff;font-size:10.5px;padding:3px 5px;outline:none;">
+        <input type="number" id="cp_${c.id}" value="${getDefaultPurity(c)}" min="0.1" max="100" step="0.1" title="Chemical Purity %" style="width:58px;background:#060b16;border:1px solid rgba(16,185,129,0.5);border-radius:5px;color:#6ee7b7;font-size:10.5px;padding:3px 5px;outline:none;">
+        <span style="font-size:9.5px;color:#94a3b8;">%Pure</span>
+        <button class="dose-btn" style="background:rgba(16,185,129,0.28);border-color:#10b981;color:#fff;font-weight:800;" onclick="addCustomFromCard('${c.id}')">+ Add</button>
       </div>
     </div>`;
   }).join('');
@@ -811,12 +862,18 @@ function renderBatchList() {
     box.innerHTML = `<div style="font-size:11px;color:#94a3b8;text-align:center;padding:8px;">Vessel is empty. Add reagents from CDH Shelf or click bottles on 360° Rack.</div>`;
     return;
   }
-  box.innerHTML = state.batch.map((b, i) => `
-    <div class="batch-item">
-      <span><b>${b.chem.formula}</b> • ${b.chem.name.split('(')[0].trim()}</span>
-      <span><strong>${b.grams}g</strong><button class="rm-btn" onclick="removeChemical(${i})">✕</button></span>
-    </div>
-  `).join('');
+  box.innerHTML = state.batch.map((b, i) => {
+    const pVal = (typeof b.purity === 'number') ? b.purity : getDefaultPurity(b.chem);
+    return `
+    <div class="batch-item" style="gap:4px;">
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${b.chem.name}"><b>${b.chem.formula}</b> • ${b.chem.name.split('(')[0].trim()}</span>
+      <span style="display:flex;align-items:center;gap:3px;">
+        <input type="number" value="${b.grams}" min="0.1" step="any" onchange="updateBatchItem(${i}, 'grams', this.value)" title="Edit Weight (g)" style="width:52px;background:#060b16;border:1px solid #38bdf8;border-radius:4px;color:#fff;font-size:10.5px;padding:1px 3px;text-align:right;">g
+        <input type="number" value="${pVal}" min="0.1" max="100" step="0.1" onchange="updateBatchItem(${i}, 'purity', this.value)" title="Edit Purity (%)" style="width:44px;background:#060b16;border:1px solid #10b981;border-radius:4px;color:#6ee7b7;font-size:10.5px;padding:1px 3px;text-align:right;">%
+        <button class="rm-btn" onclick="removeChemical(${i})">✕</button>
+      </span>
+    </div>`;
+  }).join('');
 }
 
 function updateControls() {
@@ -912,8 +969,9 @@ function openReport() {
 
   const rows = state.batch.map(b => {
     const pct = L.totalMass > 0 ? ((b.grams / L.totalMass) * 100).toFixed(2) : '0.00';
-    return `<tr><td><b>${b.chem.code}</b></td><td>${b.chem.name}</td><td><b>${b.chem.formula}</b></td><td>${b.chem.cas}</td><td>${b.grams.toFixed(1)} g</td><td>${pct}%</td></tr>`;
-  }).join('') || `<tr><td colspan="6" style="text-align:center;">No chemicals added yet.</td></tr>`;
+    const pVal = (typeof b.purity === 'number') ? b.purity : getDefaultPurity(b.chem);
+    return `<tr><td><b>${b.chem.code}</b></td><td>${b.chem.name}</td><td><b>${b.chem.formula}</b></td><td>${b.chem.cas}</td><td>${pVal.toFixed(1)}%</td><td>${b.grams.toFixed(1)} g</td><td>${pct}%</td></tr>`;
+  }).join('') || `<tr><td colspan="7" style="text-align:center;">No chemicals added yet.</td></tr>`;
 
   const nutRows = Object.entries(L.nutGrams || {}).filter(([,v]) => v > 0.01).map(([k, v]) => {
     const pct = L.totalMass > 0 ? ((v / L.totalMass) * 100).toFixed(2) : '0.00';
@@ -954,7 +1012,7 @@ function openReport() {
 
     <h3 style="color:#38bdf8;margin:8px 0 4px;">5. CDH Bill of Materials (BOM)</h3>
     <table class="rep-table">
-      <thead><tr><th>CDH Code</th><th>Chemical Name</th><th>Formula</th><th>CAS No.</th><th>Weight (g)</th><th>% w/w</th></tr></thead>
+      <thead><tr><th>CDH Code</th><th>Chemical Name</th><th>Formula</th><th>CAS No.</th><th>Purity</th><th>Weight (g)</th><th>% w/w</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
 

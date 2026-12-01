@@ -401,19 +401,55 @@ const state = {
   searchMode: 'all'
 };
 
-function addChemical(id, grams) {
+function getPestDefaultPurity(chem) {
+  if (typeof chem.defaultPurity === 'number') return chem.defaultPurity;
+  if (typeof chem.aiFactor === 'number') return Math.round(chem.aiFactor * 1000) / 10;
+  return 98.0;
+}
+
+function addChemical(id, grams, customPurity) {
   const chem = PEST_CHEMICALS.find(c => c.id === id);
   if (!chem) return;
-  const ex = state.batch.find(b => b.chem.id === id);
-  if (ex) ex.grams += grams;
-  else state.batch.push({ chem, grams });
+  const gVal = parseFloat(grams);
+  if (isNaN(gVal) || gVal <= 0) return;
+
+  const pVal = (customPurity !== undefined && customPurity !== null && !isNaN(parseFloat(customPurity)))
+    ? Math.max(0.1, Math.min(100, parseFloat(customPurity)))
+    : getPestDefaultPurity(chem);
+
+  const ex = state.batch.find(b => b.chem.id === id && Math.abs((b.purity ?? getPestDefaultPurity(chem)) - pVal) < 0.01);
+  if (ex) ex.grams += gVal;
+  else state.batch.push({ chem, grams: gVal, purity: pVal });
 
   state.pourAnim = {
     color: chem.color.replace(/[\d.]+\)$/, '0.92)'),
-    formula: chem.formula,
-    grams,
+    formula: `${chem.formula} (${pVal}%)`,
+    grams: gVal,
     timer: 50
   };
+  recalculateFormulation();
+  renderBatchList();
+}
+
+function addCustomPestFromCard(id) {
+  const wInp = document.getElementById('pw_' + id);
+  const pInp = document.getElementById('pp_' + id);
+  const g = wInp ? parseFloat(wInp.value) : 50;
+  const p = pInp ? parseFloat(pInp.value) : undefined;
+  if (!isNaN(g) && g > 0) addChemical(id, g, p);
+}
+
+function updatePestBatchItem(idx, field, val) {
+  const item = state.batch[idx];
+  if (!item) return;
+  const num = parseFloat(val);
+  if (isNaN(num)) return;
+  if (field === 'grams') {
+    if (num <= 0) { removeChemical(idx); return; }
+    item.grams = num;
+  } else if (field === 'purity') {
+    item.purity = Math.max(0.1, Math.min(100, num));
+  }
   recalculateFormulation();
   renderBatchList();
 }
@@ -443,7 +479,8 @@ function recalculateFormulation() {
   const aiMap = {};
   const notes = [];
 
-  state.batch.forEach(({ chem, grams }) => {
+  state.batch.forEach((item) => {
+    const { chem, grams } = item;
     totalMass += grams;
     totalVol += grams / (chem.sg || 1.0);
     phSum += chem.ph * grams;
@@ -462,7 +499,8 @@ function recalculateFormulation() {
     if (chem.role === 'ai_sc') hasSolidAI = true;
 
     if (chem.aiLabel) {
-      aiMap[chem.aiLabel] = (aiMap[chem.aiLabel] || 0) + grams * (chem.aiFactor || 0.9);
+      const pFrac = (typeof item.purity === 'number') ? (item.purity / 100) : (chem.aiFactor || 0.9);
+      aiMap[chem.aiLabel] = (aiMap[chem.aiLabel] || 0) + grams * pFrac;
     }
 
     const m = chem.color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
@@ -615,11 +653,17 @@ function renderChemList() {
       <div class="chem-meta">
         <span>Code: <b>${c.code}</b></span><span>CAS: ${c.cas}</span><span>SG: ${c.sg}</span>
       </div>
-      <div class="dose-row">
-        <button class="dose-btn" onclick="addChemical('${c.id}', 5)">+5g</button>
-        <button class="dose-btn" onclick="addChemical('${c.id}', 25)">+25g</button>
-        <button class="dose-btn" onclick="addChemical('${c.id}', 100)">+100g</button>
-        <button class="dose-btn" onclick="addChemical('${c.id}', 250)">+250g</button>
+      <div class="dose-row" style="margin-bottom:4px;">
+        <button class="dose-btn" onclick="addChemical('${c.id}', 5, document.getElementById('pp_${c.id}').value)">+5g</button>
+        <button class="dose-btn" onclick="addChemical('${c.id}', 25, document.getElementById('pp_${c.id}').value)">+25g</button>
+        <button class="dose-btn" onclick="addChemical('${c.id}', 100, document.getElementById('pp_${c.id}').value)">+100g</button>
+        <button class="dose-btn" onclick="addChemical('${c.id}', 250, document.getElementById('pp_${c.id}').value)">+250g</button>
+      </div>
+      <div style="display:flex;gap:4px;align-items:center;">
+        <input type="number" id="pw_${c.id}" placeholder="Wt (g)" value="50" min="0.1" step="any" title="Custom Weight (g)" style="width:68px;background:#060b16;border:1px solid rgba(56,189,248,0.45);border-radius:5px;color:#fff;font-size:10.5px;padding:3px 5px;outline:none;">
+        <input type="number" id="pp_${c.id}" value="${getPestDefaultPurity(c)}" min="0.1" max="100" step="0.1" title="Technical Purity %" style="width:58px;background:#060b16;border:1px solid rgba(16,185,129,0.5);border-radius:5px;color:#6ee7b7;font-size:10.5px;padding:3px 5px;outline:none;">
+        <span style="font-size:9.5px;color:#94a3b8;">%Pure</span>
+        <button class="dose-btn" style="background:rgba(16,185,129,0.28);border-color:#10b981;color:#fff;font-weight:800;" onclick="addCustomPestFromCard('${c.id}')">+ Add</button>
       </div>
     </div>
   `).join('');
@@ -631,12 +675,18 @@ function renderBatchList() {
     box.innerHTML = `<div style="font-size:11px;color:#94a3b8;text-align:center;padding:8px;">No components added yet.</div>`;
     return;
   }
-  box.innerHTML = state.batch.map((b, i) => `
-    <div class="batch-item">
-      <span><b>${b.chem.formula}</b> • ${b.chem.name.split('(')[0].trim()}</span>
-      <span><strong>${b.grams}g</strong><button class="rm-btn" onclick="removeChemical(${i})">✕</button></span>
-    </div>
-  `).join('');
+  box.innerHTML = state.batch.map((b, i) => {
+    const pVal = (typeof b.purity === 'number') ? b.purity : getPestDefaultPurity(b.chem);
+    return `
+    <div class="batch-item" style="gap:4px;">
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${b.chem.name}"><b>${b.chem.formula}</b> • ${b.chem.name.split('(')[0].trim()}</span>
+      <span style="display:flex;align-items:center;gap:3px;">
+        <input type="number" value="${b.grams}" min="0.1" step="any" onchange="updatePestBatchItem(${i}, 'grams', this.value)" title="Edit Weight (g)" style="width:52px;background:#060b16;border:1px solid #38bdf8;border-radius:4px;color:#fff;font-size:10.5px;padding:1px 3px;text-align:right;">g
+        <input type="number" value="${pVal}" min="0.1" max="100" step="0.1" onchange="updatePestBatchItem(${i}, 'purity', this.value)" title="Edit Purity (%)" style="width:44px;background:#060b16;border:1px solid #10b981;border-radius:4px;color:#6ee7b7;font-size:10.5px;padding:1px 3px;text-align:right;">%
+        <button class="rm-btn" onclick="removeChemical(${i})">✕</button>
+      </span>
+    </div>`;
+  }).join('');
 }
 
 function updateControls() {
@@ -747,8 +797,9 @@ function openReport() {
 
   const rows = state.batch.map(b => {
     const pct = L.totalMass > 0 ? ((b.grams / L.totalMass) * 100).toFixed(2) : '0.00';
-    return `<tr><td><b>${b.chem.code}</b></td><td>${b.chem.name}</td><td><b>${b.chem.formula}</b></td><td>${b.chem.cas}</td><td>${b.grams.toFixed(1)} g</td><td>${pct}%</td></tr>`;
-  }).join('') || `<tr><td colspan="6" style="text-align:center;">No components added.</td></tr>`;
+    const pVal = (typeof b.purity === 'number') ? b.purity : getPestDefaultPurity(b.chem);
+    return `<tr><td><b>${b.chem.code}</b></td><td>${b.chem.name}</td><td><b>${b.chem.formula}</b></td><td>${b.chem.cas}</td><td>${pVal.toFixed(1)}%</td><td>${b.grams.toFixed(1)} g</td><td>${pct}%</td></tr>`;
+  }).join('') || `<tr><td colspan="7" style="text-align:center;">No components added.</td></tr>`;
 
   const aiBadges = Object.entries(L.aiMap || {}).map(([k, v]) => {
     const pct = L.totalMass > 0 ? ((v / L.totalMass) * 100).toFixed(2) : '0.00';
@@ -787,7 +838,7 @@ function openReport() {
 
     <h3 style="color:#38bdf8;margin:8px 0 4px;">5. Formulation Recipe &amp; Bill of Materials</h3>
     <table class="rep-table">
-      <thead><tr><th>Code</th><th>Component</th><th>Formula</th><th>CAS No.</th><th>Weight</th><th>% w/w</th></tr></thead>
+      <thead><tr><th>Code</th><th>Component</th><th>Formula</th><th>CAS No.</th><th>Purity</th><th>Weight</th><th>% w/w</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
 
