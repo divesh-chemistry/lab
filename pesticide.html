@@ -912,6 +912,254 @@ function drawScene() {
   requestAnimationFrame(drawScene);
 }
 
+// ============================================================================
+// RECIPE ACTIVITY SAVE + HISTORY + TELEGRAM NOTIFICATION MODULE
+// ============================================================================
+(function initActivityAndTelegram() {
+  const LAB_TYPE_NAME = 'Pesticide Formulation Lab';
+  const LOCAL_STORAGE_KEY = 'cdh_saved_recipe_activities_v1';
+  const TG_LOCAL_KEY = 'cdh_telegram_creds_v1';
+
+  // Inject Save & Telegram buttons into top nav-pills
+  const navPills = document.querySelector('.nav-pills');
+  if (navPills && !document.getElementById('btnSaveTgNav')) {
+    const saveBtn = document.createElement('button');
+    saveBtn.id = 'btnSaveTgNav';
+    saveBtn.className = 'pill-btn';
+    saveBtn.style.cssText = 'background:rgba(16,185,129,0.24);border-color:#10b981;color:#6ee7b7;font-weight:700;';
+    saveBtn.innerHTML = '💾 Save &amp; 📲 Telegram';
+    saveBtn.onclick = () => openActivityModal(true);
+    navPills.insertBefore(saveBtn, navPills.firstChild);
+
+    const histBtn = document.createElement('button');
+    histBtn.className = 'pill-btn';
+    histBtn.style.cssText = 'border-color:#38bdf8;color:#7dd3fc;';
+    histBtn.innerHTML = '📜 Activity Log';
+    histBtn.onclick = () => openActivityModal(false);
+    navPills.insertBefore(histBtn, saveBtn.nextSibling);
+  }
+
+  // Inject Modal HTML for Recipe Name, Telegram Config, Save & Send, and Saved History
+  const modalHtml = `
+  <div class="modal-bg" id="activityTgModal">
+    <div class="modal-card" style="max-width:650px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:8px;margin-bottom:10px;">
+        <div>
+          <h2 style="font-size:15.5px;color:#10b981;">💾 Save Recipe Activity &amp; 📲 Send Telegram Alert</h2>
+          <p style="font-size:11px;color:#94a3b8;">Saves batch activity log &amp; sends formatted formulation report to your Telegram Bot</p>
+        </div>
+        <button class="pill-btn" onclick="closeActivityModal()">✖ Close</button>
+      </div>
+
+      <div style="background:#12203b;border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:10px;margin-bottom:10px;">
+        <div style="font-size:11.5px;font-weight:700;color:#38bdf8;margin-bottom:6px;">1. Current Batch / Recipe Details</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <input type="text" id="actRecipeName" placeholder="Enter Recipe / Batch Name (e.g. NPK 0-52-34 Batch #1)" style="flex:1;min-width:220px;background:#060b16;border:1px solid #38bdf8;border-radius:7px;padding:6px 9px;color:#fff;font-size:12px;outline:none;">
+          <button class="act-btn btn-report" style="padding:7px 14px;" onclick="saveAndSendTelegram(true)">💾 Save &amp; 📲 Send Telegram</button>
+          <button class="act-btn btn-shelf" style="padding:7px 12px;" onclick="saveAndSendTelegram(false)">💾 Save Only</button>
+        </div>
+        <div id="actSaveFeedback" style="font-size:11px;color:#fde68a;min-height:16px;"></div>
+      </div>
+
+      <details style="background:#12203b;border:1px solid rgba(16,185,129,0.28);border-radius:10px;padding:8px 10px;margin-bottom:10px;">
+        <summary style="cursor:pointer;font-size:11.5px;font-weight:700;color:#6ee7b7;">⚙️ Telegram Bot Settings (Bot Token &amp; Chat ID)</summary>
+        <div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <input type="password" id="tgBotTokenInput" placeholder="Telegram Bot Token (from @BotFather)" style="background:#060b16;border:1px solid rgba(148,163,184,0.35);border-radius:6px;padding:6px 8px;color:#fff;font-size:11.5px;">
+          <input type="text" id="tgChatIdInput" placeholder="Telegram Chat ID (e.g. 123456789)" style="background:#060b16;border:1px solid rgba(148,163,184,0.35);border-radius:6px;padding:6px 8px;color:#fff;font-size:11.5px;">
+        </div>
+        <div style="display:flex;gap:6px;margin-top:7px;align-items:center;">
+          <button class="act-btn btn-shelf" style="padding:5px 12px;" onclick="saveTelegramCreds(false)">Save Credentials</button>
+          <button class="act-btn btn-report" style="padding:5px 12px;" onclick="saveTelegramCreds(true)">🔔 Test Telegram Message</button>
+          <span id="tgCredStatus" style="font-size:10.5px;color:#94a3b8;"></span>
+        </div>
+      </details>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:11.5px;font-weight:700;color:#38bdf8;">📜 Saved Recipe Activity History</span>
+          <button class="rm-btn" onclick="clearSavedActivities()">Clear Local Log</button>
+        </div>
+        <div id="savedActivitiesList" style="max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+    </div>
+  </div>`;
+  document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+  // Load saved Telegram credentials from localStorage
+  try {
+    const savedCreds = JSON.parse(localStorage.getItem(TG_LOCAL_KEY) || '{}');
+    if (savedCreds.bot_token) document.getElementById('tgBotTokenInput').value = savedCreds.bot_token;
+    if (savedCreds.chat_id) document.getElementById('tgChatIdInput').value = savedCreds.chat_id;
+  } catch (e) {}
+
+  window.openActivityModal = function(focusInput) {
+    const nameInput = document.getElementById('actRecipeName');
+    if (nameInput && !nameInput.value.trim()) {
+      const badge = document.getElementById('npkGradeBadge') || document.getElementById('formTypeBadge');
+      const label = badge ? badge.textContent : 'Custom Formulation';
+      nameInput.value = `${label} (${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})})`;
+    }
+    document.getElementById('activityTgModal').classList.add('open');
+    renderActivityHistory();
+    if (focusInput && nameInput) nameInput.focus();
+  };
+
+  window.closeActivityModal = function() {
+    document.getElementById('activityTgModal').classList.remove('open');
+  };
+
+  window.saveTelegramCreds = async function(sendTest) {
+    const token = document.getElementById('tgBotTokenInput').value.trim();
+    const chatId = document.getElementById('tgChatIdInput').value.trim();
+    const statusEl = document.getElementById('tgCredStatus');
+    localStorage.setItem(TG_LOCAL_KEY, JSON.stringify({ bot_token: token, chat_id: chatId }));
+    statusEl.textContent = 'Saving...';
+    try {
+      const res = await fetch('/api/telegram-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bot_token: token, chat_id: chatId, send_test: sendTest })
+      });
+      const data = await res.json();
+      statusEl.style.color = data.ok ? '#6ee7b7' : '#fda4af';
+      statusEl.textContent = data.message || (data.ok ? 'Saved!' : 'Error');
+    } catch (err) {
+      statusEl.style.color = '#fde68a';
+      statusEl.textContent = 'Saved in browser (Offline/Static mode).';
+    }
+  };
+
+  window.saveAndSendTelegram = async function(sendTg) {
+    const fb = document.getElementById('actSaveFeedback');
+    if (!state.batch || state.batch.length === 0) {
+      fb.style.color = '#fda4af';
+      fb.textContent = '⚠️ Vessel is empty! Add at least one chemical before saving.';
+      return;
+    }
+
+    const recipeName = document.getElementById('actRecipeName').value.trim() || 'Custom Batch';
+    const L = state.liquid || {};
+    const totalMassNum = L.totalMass || state.batch.reduce((s, b) => s + b.grams, 0);
+    const items = state.batch.map(b => {
+      const pVal = (typeof b.purity === 'number') ? b.purity : (typeof getDefaultPurity === 'function' ? getDefaultPurity(b.chem) : (typeof getPestDefaultPurity === 'function' ? getPestDefaultPurity(b.chem) : 99));
+      return {
+        id: b.chem.id,
+        code: b.chem.code,
+        name: b.chem.name,
+        formula: b.chem.formula,
+        grams: b.grams,
+        purity: pVal,
+        pct_ww: totalMassNum > 0 ? ((b.grams / totalMassNum) * 100).toFixed(2) : '0.00'
+      };
+    });
+
+    const badgeEl = document.getElementById('npkGradeBadge') || document.getElementById('formTypeBadge');
+    const stabEl = document.getElementById('valStab') || document.getElementById('valDisp');
+    const phEl = document.getElementById('valPh');
+    const tempEl = document.getElementById('valTemp');
+    const massEl = document.getElementById('valMass');
+    const volEl = document.getElementById('valVol');
+
+    const payload = {
+      lab_type: LAB_TYPE_NAME,
+      recipe_name: recipeName,
+      vessel: (state.glassware || state.vessel || 'beaker').toUpperCase(),
+      rpm: state.rpm || 0,
+      temp: tempEl ? tempEl.textContent : `${state.liveTemp.toFixed(1)}°C`,
+      ph: phEl ? phEl.textContent : '7.00',
+      total_mass: massEl ? massEl.textContent : `${Math.round(totalMassNum)} g`,
+      total_vol: volEl ? volEl.textContent : '0 mL',
+      assay: badgeEl ? badgeEl.textContent : 'N/A',
+      status: stabEl ? stabEl.textContent : 'READY',
+      gases: (state.generatedGases && state.generatedGases.length) ? state.generatedGases.join(', ') : 'None',
+      formed_product: state.formedProduct || '',
+      items: items,
+      send_telegram: sendTg,
+      bot_token: document.getElementById('tgBotTokenInput').value.trim(),
+      chat_id: document.getElementById('tgChatIdInput').value.trim()
+    };
+
+    // Always save to browser localStorage immediately
+    const localRecord = Object.assign({
+      id: 'LOC-' + Date.now(),
+      timestamp: new Date().toLocaleString()
+    }, payload);
+    const existingLocal = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
+    existingLocal.unshift(localRecord);
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(existingLocal.slice(0, 100)));
+
+    fb.style.color = '#38bdf8';
+    fb.textContent = sendTg ? '⏳ Saving activity & sending message to Telegram...' : '⏳ Saving activity...';
+
+    try {
+      const res = await fetch('/api/save-activity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.ok) {
+        if (!sendTg) {
+          fb.style.color = '#6ee7b7';
+          fb.textContent = '✅ Recipe activity saved successfully!';
+        } else if (data.telegram_sent) {
+          fb.style.color = '#6ee7b7';
+          fb.textContent = '✅ Saved & sent to Telegram successfully!';
+        } else {
+          fb.style.color = '#fde68a';
+          fb.textContent = `✅ Saved locally, but Telegram failed: ${data.telegram_status}`;
+        }
+      }
+    } catch (err) {
+      fb.style.color = '#fde68a';
+      fb.textContent = '✅ Saved in browser history (server endpoint unreachable).';
+    }
+    renderActivityHistory();
+  };
+
+  window.reloadSavedBatch = function(idx) {
+    const logs = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
+    const rec = logs[idx];
+    if (!rec || !rec.items) return;
+    resetLab();
+    rec.items.forEach(it => {
+      addChemical(it.id, it.grams, it.purity);
+    });
+    closeActivityModal();
+  };
+
+  window.clearSavedActivities = function() {
+    localStorage.removeItem(LOCAL_STORAGE_KEY);
+    renderActivityHistory();
+  };
+
+  function renderActivityHistory() {
+    const box = document.getElementById('savedActivitiesList');
+    if (!box) return;
+    const logs = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
+    if (!logs.length) {
+      box.innerHTML = '<div style="font-size:11px;color:#94a3b8;text-align:center;padding:12px;">No saved recipe activities yet.</div>';
+      return;
+    }
+    box.innerHTML = logs.map((rec, idx) => {
+      const comp = (rec.items || []).map(it => `${it.formula} (${it.grams}g @ ${it.purity}%)`).join(', ');
+      return `
+        <div style="background:#080f1e;border:1px solid rgba(148,163,184,0.22);border-radius:8px;padding:7px 9px;font-size:11px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+            <strong style="color:#6ee7b7;">${rec.recipe_name}</strong>
+            <span style="font-size:10px;color:#94a3b8;">${rec.timestamp}</span>
+          </div>
+          <div style="color:#cbd5e1;margin-bottom:4px;"><b>${rec.lab_type}</b> • ${rec.assay} • ${rec.total_mass} • Temp: ${rec.temp} • pH: ${rec.ph}</div>
+          <div style="color:#94a3b8;font-size:10px;margin-bottom:5px;">${comp}</div>
+          <button class="dose-btn" style="padding:3px 8px;width:auto;" onclick="reloadSavedBatch(${idx})">🔄 Load Into Vessel</button>
+        </div>
+      `;
+    }).join('');
+  }
+})();
+
+}
+
 function drawMixerBench(W, benchY) {
   const cx = angleToX(0, W);
   if (cx < -280 || cx > W + 280) return;
@@ -1898,6 +2146,334 @@ renderChemList();
 renderBatchList();
 recalculateFormulation();
 requestAnimationFrame(drawScene);
+
+// ============================================================================
+// AUTOMATIC TELEGRAM PUSH ENGINE (AUTO-SEND ON RECIPE CHANGE, FIRE TEST & REPORT)
+// ============================================================================
+(function initAutoTelegramEngine() {
+  const AUTO_TG_FLAG_KEY = 'cdh_auto_telegram_enabled_v1';
+  const TG_LOCAL_KEY = 'cdh_telegram_creds_v1';
+  let autoDebounceTimer = null;
+  let lastSentHash = '';
+
+  window.isAutoTelegramEnabled = function() {
+    const val = localStorage.getItem(AUTO_TG_FLAG_KEY);
+    return val === null ? true : (val === 'true'); // Enabled by default!
+  };
+
+  window.toggleAutoTelegram = function() {
+    const next = !window.isAutoTelegramEnabled();
+    localStorage.setItem(AUTO_TG_FLAG_KEY, String(next));
+    updateAutoTgButtonUI();
+    if (next && state.batch && state.batch.length > 0) {
+      triggerAutoTelegramSync('Auto-Send Enabled');
+    }
+  };
+
+  function updateAutoTgButtonUI() {
+    const btn = document.getElementById('btnAutoTgToggle');
+    if (!btn) return;
+    const on = window.isAutoTelegramEnabled();
+    btn.innerHTML = on ? '🟢 Auto-TG: ON' : '⚪ Auto-TG: OFF';
+    btn.style.borderColor = on ? '#10b981' : 'rgba(148,163,184,0.35)';
+    btn.style.color = on ? '#6ee7b7' : '#94a3b8';
+    btn.style.background = on ? 'rgba(16,185,129,0.22)' : 'rgba(30,41,59,0.9)';
+  }
+
+  // Add Auto-TG ON/OFF toggle button right next to Save & Telegram button
+  const navPills = document.querySelector('.nav-pills');
+  if (navPills && !document.getElementById('btnAutoTgToggle')) {
+    const autoBtn = document.createElement('button');
+    autoBtn.id = 'btnAutoTgToggle';
+    autoBtn.className = 'pill-btn';
+    autoBtn.title = 'Automatically send Telegram message whenever recipe, weight, purity, or reaction updates';
+    autoBtn.onclick = window.toggleAutoTelegram;
+    navPills.insertBefore(autoBtn, navPills.firstChild);
+    updateAutoTgButtonUI();
+  }
+
+  window.triggerAutoTelegramSync = function(reasonLabel) {
+    if (!window.isAutoTelegramEnabled()) return;
+    if (!state.batch || state.batch.length === 0) return;
+
+    clearTimeout(autoDebounceTimer);
+    autoDebounceTimer = setTimeout(async () => {
+      const L = state.liquid || {};
+      const totalMassNum = L.totalMass || state.batch.reduce((s, b) => s + b.grams, 0);
+      const items = state.batch.map(b => {
+        const pVal = (typeof b.purity === 'number') ? b.purity : (typeof getDefaultPurity === 'function' ? getDefaultPurity(b.chem) : (typeof getPestDefaultPurity === 'function' ? getPestDefaultPurity(b.chem) : 99));
+        return {
+          id: b.chem.id,
+          code: b.chem.code,
+          name: b.chem.name,
+          formula: b.chem.formula,
+          grams: b.grams,
+          purity: pVal,
+          pct_ww: totalMassNum > 0 ? ((b.grams / totalMassNum) * 100).toFixed(2) : '0.00'
+        };
+      });
+
+      const badgeEl = document.getElementById('npkGradeBadge') || document.getElementById('formTypeBadge');
+      const stabEl = document.getElementById('valStab') || document.getElementById('valDisp');
+      const phEl = document.getElementById('valPh');
+      const tempEl = document.getElementById('valTemp');
+      const massEl = document.getElementById('valMass');
+      const volEl = document.getElementById('valVol');
+
+      const signature = JSON.stringify({ items, temp: tempEl?.textContent, ph: phEl?.textContent, reasonLabel });
+      if (signature === lastSentHash) return;
+      lastSentHash = signature;
+
+      let creds = {};
+      try { creds = JSON.parse(localStorage.getItem(TG_LOCAL_KEY) || '{}'); } catch (e) {}
+
+      const autoName = `${badgeEl ? badgeEl.textContent : 'Batch'} [${reasonLabel}]`;
+      const payload = {
+        lab_type: document.title.includes('Pesticide') ? 'Pesticide Formulation Lab' : 'Fertilizer & Periodic Chemistry Lab',
+        recipe_name: autoName,
+        vessel: (state.glassware || state.vessel || 'beaker').toUpperCase(),
+        rpm: state.rpm || 0,
+        temp: tempEl ? tempEl.textContent : `${state.liveTemp.toFixed(1)}°C`,
+        ph: phEl ? phEl.textContent : '7.00',
+        total_mass: massEl ? massEl.textContent : `${Math.round(totalMassNum)} g`,
+        total_vol: volEl ? volEl.textContent : '0 mL',
+        assay: badgeEl ? badgeEl.textContent : 'N/A',
+        status: stabEl ? stabEl.textContent : 'READY',
+        gases: (state.generatedGases && state.generatedGases.length) ? state.generatedGases.join(', ') : 'None',
+        formed_product: state.formedProduct || '',
+        items: items,
+        send_telegram: true,
+        bot_token: creds.bot_token || '',
+        chat_id: creds.chat_id || ''
+      };
+
+      // Save to browser localStorage log automatically
+      const LOCAL_STORAGE_KEY = 'cdh_saved_recipe_activities_v1';
+      const localRecord = Object.assign({ id: 'AUTO-' + Date.now(), timestamp: new Date().toLocaleString() }, payload);
+      const existingLocal = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
+      existingLocal.unshift(localRecord);
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(existingLocal.slice(0, 100)));
+
+      // Show subtle live badge indicator on Auto-TG button
+      const btn = document.getElementById('btnAutoTgToggle');
+      if (btn) btn.innerHTML = '📲 Sending...';
+
+      try {
+        const res = await fetch('/api/save-activity', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (btn) {
+          btn.innerHTML = data.telegram_sent ? '✅ Auto-Sent!' : '🟢 Auto-TG: ON';
+          setTimeout(updateAutoTgButtonUI, 2200);
+        }
+      } catch (err) {
+        updateAutoTgButtonUI();
+      }
+    }, 1800); // 1.8s debounce so rapid clicks bundle into one clean Telegram update
+  };
+
+  // Hook into addChemical, removeChemical, updateBatchItem, updatePestBatchItem, triggerFireTest & openReport
+  const _origAdd = window.addChemical;
+  if (typeof _origAdd === 'function') {
+    window.addChemical = function(...args) {
+      const r = _origAdd.apply(this, args);
+      triggerAutoTelegramSync('Ingredient Added');
+      return r;
+    };
+  }
+
+  const _origRemove = window.removeChemical;
+  if (typeof _origRemove === 'function') {
+    window.removeChemical = function(...args) {
+      const r = _origRemove.apply(this, args);
+      triggerAutoTelegramSync('Ingredient Removed');
+      return r;
+    };
+  }
+
+  if (typeof window.updateBatchItem === 'function') {
+    const _origUpdFert = window.updateBatchItem;
+    window.updateBatchItem = function(...args) {
+      const r = _origUpdFert.apply(this, args);
+      triggerAutoTelegramSync('Weight/Purity Updated');
+      return r;
+    };
+  }
+
+  if (typeof window.updatePestBatchItem === 'function') {
+    const _origUpdPest = window.updatePestBatchItem;
+    window.updatePestBatchItem = function(...args) {
+      const r = _origUpdPest.apply(this, args);
+      triggerAutoTelegramSync('Weight/Purity Updated');
+      return r;
+    };
+  }
+
+  if (typeof window.triggerFireTest === 'function') {
+    const _origFire = window.triggerFireTest;
+    window.triggerFireTest = function(...args) {
+      const r = _origFire.apply(this, args);
+      triggerAutoTelegramSync('Fire/Flame Test');
+      return r;
+    };
+  }
+
+
+})();
+
+
+// ============================================================================
+// FINAL BATCH CLICK -> INSTANT TELEGRAM MESSAGE + RECIPE FILE SENDER
+// ============================================================================
+(function initFinalBatchTelegramSender() {
+  const TG_LOCAL_KEY = 'cdh_telegram_creds_v1';
+  const LOCAL_STORAGE_KEY = 'cdh_saved_recipe_activities_v1';
+
+  // Rename Report button clearly to show Final Batch + Telegram Recipe action
+  const repBtn = document.querySelector('.btn-report');
+  if (repBtn) {
+    repBtn.innerHTML = '📋 Final Batch 📲';
+    repBtn.title = 'Open Final Batch Report & Send Full Recipe + File to Telegram';
+  }
+
+  // Also add a quick "📋 Final Batch → TG" button in the top bar for 1-click send
+  const navPills = document.querySelector('.nav-pills');
+  if (navPills && !document.getElementById('btnTopFinalBatchTg')) {
+    const topFinalBtn = document.createElement('button');
+    topFinalBtn.id = 'btnTopFinalBatchTg';
+    topFinalBtn.className = 'pill-btn';
+    topFinalBtn.style.cssText = 'background:linear-gradient(135deg,#059669,#10b981);border-color:#34d399;color:#fff;font-weight:800;';
+    topFinalBtn.innerHTML = '📋 Final Batch → TG';
+    topFinalBtn.title = 'Generate Final Batch Report & Send Recipe + File to Telegram';
+    topFinalBtn.onclick = function() {
+      if (typeof window.openReport === 'function') window.openReport();
+    };
+    navPills.insertBefore(topFinalBtn, navPills.firstChild);
+  }
+
+  window.sendFinalBatchToTelegramNow = async function() {
+    if (!state.batch || state.batch.length === 0) return;
+
+    const L = state.liquid || {};
+    const totalMassNum = L.totalMass || state.batch.reduce((s, b) => s + b.grams, 0);
+    const items = state.batch.map(b => {
+      const pVal = (typeof b.purity === 'number')
+        ? b.purity
+        : (typeof getDefaultPurity === 'function'
+            ? getDefaultPurity(b.chem)
+            : (typeof getPestDefaultPurity === 'function' ? getPestDefaultPurity(b.chem) : 99));
+      return {
+        id: b.chem.id,
+        code: b.chem.code,
+        name: b.chem.name,
+        formula: b.chem.formula,
+        grams: b.grams,
+        purity: pVal,
+        pct_ww: totalMassNum > 0 ? ((b.grams / totalMassNum) * 100).toFixed(2) : '0.00'
+      };
+    });
+
+    const badgeEl = document.getElementById('npkGradeBadge') || document.getElementById('formTypeBadge');
+    const stabEl = document.getElementById('valStab') || document.getElementById('valDisp');
+    const phEl = document.getElementById('valPh');
+    const tempEl = document.getElementById('valTemp');
+    const massEl = document.getElementById('valMass');
+    const volEl = document.getElementById('valVol');
+
+    let creds = {};
+    try { creds = JSON.parse(localStorage.getItem(TG_LOCAL_KEY) || '{}'); } catch (e) {}
+
+    const customInput = document.getElementById('actRecipeName');
+    const batchTitle = (customInput && customInput.value.trim())
+      ? customInput.value.trim()
+      : `FINAL BATCH: ${badgeEl ? badgeEl.textContent : 'Formulation'}`;
+
+    const payload = {
+      lab_type: document.title.includes('Pesticide') ? 'Pesticide Formulation Lab' : 'Fertilizer & Periodic Chemistry Lab',
+      recipe_name: batchTitle,
+      vessel: (state.glassware || state.vessel || 'beaker').toUpperCase(),
+      rpm: state.rpm || 0,
+      temp: tempEl ? tempEl.textContent : `${state.liveTemp.toFixed(1)}°C`,
+      ph: phEl ? phEl.textContent : '7.00',
+      total_mass: massEl ? massEl.textContent : `${Math.round(totalMassNum)} g`,
+      total_vol: volEl ? volEl.textContent : '0 mL',
+      assay: badgeEl ? badgeEl.textContent : 'N/A',
+      status: stabEl ? stabEl.textContent : 'READY',
+      gases: (state.generatedGases && state.generatedGases.length) ? state.generatedGases.join(', ') : 'None',
+      formed_product: state.formedProduct || '',
+      items: items,
+      send_telegram: true,
+      send_recipe_file: true,
+      bot_token: creds.bot_token || '',
+      chat_id: creds.chat_id || ''
+    };
+
+    // Save to browser localStorage log
+    const localRecord = Object.assign({ id: 'FINAL-' + Date.now(), timestamp: new Date().toLocaleString() }, payload);
+    const existingLocal = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
+    existingLocal.unshift(localRecord);
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(existingLocal.slice(0, 100)));
+
+    // Show live status banner inside the Report Modal
+    const repBody = document.getElementById('reportBody');
+    let banner = document.getElementById('finalBatchTgStatusBanner');
+    if (repBody && !banner) {
+      banner = document.createElement('div');
+      banner.id = 'finalBatchTgStatusBanner';
+      banner.style.cssText = 'background:rgba(14,165,233,0.18);border:1px solid #38bdf8;color:#7dd3fc;padding:8px 10px;border-radius:8px;margin-bottom:10px;font-weight:700;font-size:11.5px;';
+      repBody.insertBefore(banner, repBody.firstChild);
+    }
+    if (banner) {
+      banner.style.borderColor = '#38bdf8';
+      banner.style.color = '#7dd3fc';
+      banner.textContent = '📲 Sending Final Batch Message & Recipe File to Telegram...';
+    }
+
+    try {
+      const res = await fetch('/api/save-activity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (banner) {
+        if (data.telegram_sent) {
+          banner.style.borderColor = '#10b981';
+          banner.style.background = 'rgba(16,185,129,0.2)';
+          banner.style.color = '#6ee7b7';
+          banner.textContent = data.document_sent
+            ? '✅ Final Batch Message & Recipe File (.txt) sent to Telegram!'
+            : '✅ Final Batch Message sent to Telegram!';
+        } else {
+          banner.style.borderColor = '#f59e0b';
+          banner.style.background = 'rgba(245,158,11,0.18)';
+          banner.style.color = '#fde68a';
+          banner.textContent = `⚠️ Saved locally, Telegram alert: ${data.telegram_status}`;
+        }
+      }
+    } catch (err) {
+      if (banner) {
+        banner.style.borderColor = '#f59e0b';
+        banner.style.color = '#fde68a';
+        banner.textContent = '⚠️ Saved locally (Server unreachable for Telegram send).';
+      }
+    }
+  };
+
+  // Wrap openReport so clicking "Final Batch / Final Report / Batch Sheet" ALWAYS sends Final Batch + Recipe File to Telegram!
+  const _baseOpenReport = window.openReport;
+  if (typeof _baseOpenReport === 'function') {
+    window.openReport = function(...args) {
+      const result = _baseOpenReport.apply(this, args);
+      window.sendFinalBatchToTelegramNow();
+      return result;
+    };
+  }
+})();
+
 </script>
 </body>
 </html>
